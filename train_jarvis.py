@@ -18,6 +18,8 @@ import sys
 import json
 import argparse
 import subprocess
+import tempfile
+from pathlib import Path
 from typing import List, Dict, Any
 
 from trace_logger import TraceLogger
@@ -395,32 +397,102 @@ def train_qlora_adapter(
     return True
 
 
-def deploy_to_ollama(model_name: str = "jarvis") -> bool:
-    """Creates/updates the local 'jarvis' model inside Ollama using jarvis.modelfile with verification."""
-    modelfile_path = os.path.join(os.path.dirname(__file__), "jarvis.modelfile")
-    if not os.path.exists(modelfile_path):
-        print(f"[!] Modelfile '{modelfile_path}' does not exist.")
-        return False
+def build_modelfile_with_adapter(base_text: str, adapter_path: str) -> str:
+    """
+    Returns modelfile text with an ADAPTER directive inserted after the FROM line.
 
-    print(f"[Ollama] Compiling model '{model_name}' from '{modelfile_path}'...")
+    Ollama resolves relative paths against the process working directory, so the
+    adapter path is normalised to an absolute POSIX path to stay valid on Windows.
+    """
+    lines = base_text.splitlines()
+    out: List[str] = []
+    inserted = False
+    for line in lines:
+        out.append(line)
+        if not inserted and line.strip().upper().startswith("FROM "):
+            out.append(f"ADAPTER {Path(adapter_path).resolve().as_posix()}")
+            inserted = True
+    if not inserted:
+        raise ValueError("Modelfile contains no FROM directive; cannot attach an adapter.")
+    return "\n".join(out) + "\n"
+
+
+def _verify_adapter_in_model(model_name: str) -> bool:
+    """Confirms Ollama stored the adapter by inspecting the compiled modelfile."""
     try:
         res = subprocess.run(
-            ["ollama", "create", model_name, "-f", modelfile_path],
-            capture_output=True, text=True, timeout=120
+            ["ollama", "show", model_name, "--modelfile"],
+            capture_output=True, text=True, timeout=30
         )
-        if res.returncode == 0:
-            print(f"\n[+] Success! J.A.R.V.I.S. model is now deployed in Ollama as '{model_name}'.")
-            return True
-        else:
+    except Exception:
+        return False
+    return res.returncode == 0 and "ADAPTER" in (res.stdout or "").upper()
+
+
+def deploy_to_ollama(model_name: str = "jarvis", adapter_dir: str = OUTPUT_DIR) -> bool:
+    """
+    Compiles the trained adapter into Ollama.
+
+    Fails loudly when the adapter is missing, so a training cycle can never
+    report success while deploying an unchanged base model.
+    """
+    base_modelfile = os.path.join(os.path.dirname(__file__), "jarvis.modelfile")
+    if not os.path.exists(base_modelfile):
+        print(f"[!] Modelfile '{base_modelfile}' does not exist.")
+        return False
+
+    adapter_file = os.path.join(adapter_dir, "adapter_model.safetensors")
+    if not os.path.exists(adapter_file):
+        print(f"[!] No trained adapter found at '{adapter_file}'.")
+        print("[!] Refusing to deploy an unchanged base model as a successful cycle.")
+        return False
+
+    with open(base_modelfile, "r", encoding="utf-8") as f:
+        base_text = f.read()
+
+    try:
+        modelfile_text = build_modelfile_with_adapter(base_text, adapter_dir)
+    except ValueError as e:
+        print(f"[!] {e}")
+        return False
+
+    tmp_path = ""
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w", suffix=".modelfile", delete=False, encoding="utf-8"
+        ) as tmp:
+            tmp.write(modelfile_text)
+            tmp_path = tmp.name
+
+        print(f"[Ollama] Compiling model '{model_name}' with adapter '{adapter_dir}'...")
+        res = subprocess.run(
+            ["ollama", "create", model_name, "-f", tmp_path],
+            capture_output=True, text=True, timeout=180
+        )
+
+        if res.returncode != 0:
             err = res.stderr.strip() or res.stdout.strip()
             print(f"[!] Failed to compile model in Ollama (exit code {res.returncode}): {err}")
             return False
+
+        if not _verify_adapter_in_model(model_name):
+            print("[!] Ollama accepted the build, but the adapter is absent from the compiled model.")
+            return False
+
+        print(f"\n[+] Success! J.A.R.V.I.S. with adapter is now deployed in Ollama as '{model_name}'.")
+        return True
     except subprocess.TimeoutExpired:
-        print("[!] Ollama compilation timed out after 120 seconds.")
+        print("[!] Ollama compilation timed out after 180 seconds.")
         return False
     except Exception as e:
         print(f"[!] Error running ollama create: {e}")
         return False
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except Exception:
+                pass
 
 
 def main():

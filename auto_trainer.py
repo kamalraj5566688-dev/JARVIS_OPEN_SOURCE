@@ -152,7 +152,8 @@ class JarvisAutoTrainer:
             # 3. Deploy updated weights (max 3 minutes timeout)
             res_deploy = subprocess.run([python_exe, script_path, "--deploy"], capture_output=True, text=True, timeout=180)
             if res_deploy.returncode != 0:
-                print(f"[AutoTrainer] Warning: Deployment returned non-zero code ({res_deploy.returncode}).")
+                detail = res_deploy.stderr.strip() or res_deploy.stdout.strip() or f"exit code {res_deploy.returncode}"
+                raise RuntimeError(f"Deployment failed: {detail[:150]}")
 
             duration_min = (time.time() - start_time) / 60.0
             cycles = self.state.get("total_cycles", 0) + 1
@@ -189,6 +190,11 @@ class JarvisAutoTrainer:
         except Exception as e:
             print(f"[AutoTrainer] [!] Error during background self-training: {e}", flush=True)
             self.state["status"] = f"error: {str(e)}"
+            # Advance the watermark so a failed cycle does not retry on every turn.
+            try:
+                self.state["last_trained_trace_count"] = self._count_current_traces()
+            except Exception:
+                pass
             self._save_state()
 
         finally:

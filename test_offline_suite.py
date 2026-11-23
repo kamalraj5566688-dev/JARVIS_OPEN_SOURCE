@@ -15,6 +15,8 @@ import os
 import sys
 import unittest
 import time
+import tempfile
+from pathlib import Path
 from unittest.mock import patch, MagicMock
 
 # Ensure current directory is in sys.path
@@ -366,6 +368,57 @@ class TestVoiceTextSanitization(unittest.TestCase):
         self.assertNotIn("🚀", sanitized)
         self.assertNotIn("http://", sanitized)
         self.assertTrue(sanitized.endswith("."))
+
+
+class TestAdapterDeployment(unittest.TestCase):
+    """Verifies the trained adapter is attached to the Ollama modelfile and never silently skipped."""
+
+    def test_adapter_directive_inserted_after_from(self):
+        from train_jarvis import build_modelfile_with_adapter
+        base = "FROM qwen2.5:1.5b\nPARAMETER temperature 0.2\n"
+        out = build_modelfile_with_adapter(base, "./jarvis_lora_adapter")
+        lines = [l.strip() for l in out.splitlines() if l.strip()]
+        self.assertEqual(lines[0], "FROM qwen2.5:1.5b")
+        self.assertTrue(lines[1].startswith("ADAPTER "))
+        self.assertIn("jarvis_lora_adapter", lines[1])
+
+    def test_adapter_path_is_absolute(self):
+        from train_jarvis import build_modelfile_with_adapter
+        out = build_modelfile_with_adapter("FROM qwen2.5:1.5b\n", "./jarvis_lora_adapter")
+        adapter_line = [l for l in out.splitlines() if l.strip().startswith("ADAPTER ")][0]
+        self.assertTrue(Path(adapter_line.split(" ", 1)[1]).is_absolute())
+
+    def test_missing_from_is_rejected(self):
+        from train_jarvis import build_modelfile_with_adapter
+        with self.assertRaises(ValueError):
+            build_modelfile_with_adapter("PARAMETER temperature 0.2\n", "./jarvis_lora_adapter")
+
+    def test_deploy_refuses_when_adapter_missing(self):
+        from train_jarvis import deploy_to_ollama
+        missing = os.path.join(tempfile.gettempdir(), "jarvis_missing_adapter_dir_xyz")
+        self.assertFalse(deploy_to_ollama(adapter_dir=missing))
+
+
+class TestSettingsFlags(unittest.TestCase):
+    """Verifies environment flag parsing, including legacy aliases."""
+
+    def test_flag_aliases(self):
+        from settings import env_flag
+        with patch.dict(os.environ, {"JARVIS_VOICE_AUTH": "1"}, clear=False):
+            self.assertTrue(env_flag("JARVIS_REQUIRE_VOICE_AUTH", "JARVIS_VOICE_AUTH"))
+        with patch.dict(os.environ, {"JARVIS_REQUIRE_VOICE_AUTH": "0", "JARVIS_VOICE_AUTH": "1"}, clear=False):
+            self.assertFalse(env_flag("JARVIS_REQUIRE_VOICE_AUTH", "JARVIS_VOICE_AUTH"))
+
+    def test_flag_default(self):
+        from settings import env_flag
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(env_flag("JARVIS_UNSET_FLAG"))
+            self.assertTrue(env_flag("JARVIS_UNSET_FLAG", default="1"))
+
+    def test_env_float_falls_back(self):
+        from settings import env_float
+        with patch.dict(os.environ, {"JARVIS_VERIFY_THRESHOLD": "not-a-number"}, clear=False):
+            self.assertEqual(env_float("JARVIS_VERIFY_THRESHOLD", 0.62), 0.62)
 
 
 if __name__ == "__main__":

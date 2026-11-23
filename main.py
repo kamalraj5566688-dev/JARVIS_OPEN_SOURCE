@@ -43,12 +43,16 @@ from jarvis_memory import JarvisMemory
 from trace_logger import TraceLogger
 from auto_trainer import auto_trainer
 from jarvis_brain import jarvis_brain
+from settings import env_flag, env_float
 
 # ----------------- Configuration & Audio Setup -----------------
 SAMPLE_RATE = 16000
 BLOCK_SIZE = 4000  # 250ms audio blocks
-# Voice authentication is DISABLED for open public use (anyone can speak)
-VOICE_AUTH_ENABLED = os.environ.get("JARVIS_REQUIRE_VOICE_AUTH", "0").strip() in ("1", "true", "True")
+
+# Voice authentication is optional and disabled by default (open access).
+# Both JARVIS_REQUIRE_VOICE_AUTH and the legacy JARVIS_VOICE_AUTH are accepted.
+VOICE_AUTH_ENABLED = env_flag("JARVIS_REQUIRE_VOICE_AUTH", "JARVIS_VOICE_AUTH")
+VOICE_PROFILE_PATH = os.path.join(_base_dir, "voice_profile.npy")
 
 OLLAMA_HOST = os.environ.get("JARVIS_OLLAMA_HOST", os.environ.get("JADDU_OLLAMA_HOST", "http://localhost:11434"))
 OLLAMA_MODEL = os.environ.get("JARVIS_OLLAMA_MODEL", "jarvis")
@@ -67,18 +71,22 @@ rec = KaldiRecognizer(vosk_model, SAMPLE_RATE)
 print("Initializing Speech-to-Text engine (faster-whisper)...")
 speech_engine = SpeechEngine(model_size="base.en", device="cpu", compute_type="int8")
 
-# Optional voice verifier (only active if user explicitly configures JARVIS_REQUIRE_VOICE_AUTH=1)
+# Optional voice verifier (only active when JARVIS_REQUIRE_VOICE_AUTH=1)
 speaker = None
 if VOICE_AUTH_ENABLED:
     try:
         from speaker_verifier import SpeakerVerifier
-        speaker = SpeakerVerifier(profile_path="voice_profile.npy")
-        print("[+] Voice authentication enabled.")
+        threshold = env_float("JARVIS_VERIFY_THRESHOLD", 0.62)
+        speaker = SpeakerVerifier(profile_path=VOICE_PROFILE_PATH, threshold=threshold)
+        if speaker.profile_exists:
+            print(f"[+] Voice authentication enabled (threshold {threshold:.2f}).")
+        else:
+            print("[!] Voice authentication requested but no profile found; running open until enrollment.")
     except Exception as e:
         print(f"[!] Voice verifier unavailable: {e}. Defaulting to open mode.")
         VOICE_AUTH_ENABLED = False
 else:
-    print("[+] Public Mode: Voice authentication removed (Ready for everyone).")
+    print("[+] Public Mode: voice authentication disabled (open access).")
 
 print("Initializing OpenJarvis Memory & Trace Logger...")
 memory = JarvisMemory()
@@ -529,9 +537,24 @@ def capture_command(existing_audio_prefix: bytes = None) -> str:
 
 def handle_wake(wake_audio, ui_pill, pre_extracted_command: str = ""):
     """
-    Wake interaction flow: Open public access for everyone!
-    Instantly transitions to LISTENING without biometric rejections.
+    Wake interaction flow.
+
+    When voice authentication is enabled and a profile exists, the wake-word
+    audio is verified before the command is accepted. Keyboard-triggered turns
+    (wake_audio is None) bypass verification because they require physical access.
     """
+    if VOICE_AUTH_ENABLED and speaker is not None and speaker.profile_exists and wake_audio:
+        ui_pill.set_state("VERIFYING")
+        ok, similarity = speaker.verify(wake_audio)
+        if not ok:
+            print(f"[Auth] Rejected (similarity {similarity:.3f})", flush=True)
+            ui_pill.set_state("REJECTED")
+            speech_engine.speak("I'm sorry, sir. I do not recognize your voice.")
+            ui_pill.set_state("IDLE")
+            _drain_queue()
+            return
+        print(f"[Auth] Verified (similarity {similarity:.3f})", flush=True)
+
     ui_pill.set_state("LISTENING")
 
     # If the user spoke the entire command in one breath (e.g. "Jarvis open Chrome")
