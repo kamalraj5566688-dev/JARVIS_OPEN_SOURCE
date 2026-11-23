@@ -1,23 +1,23 @@
 # J.A.R.V.I.S. — Open Source Offline Voice AI Assistant
 
 ![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue?logo=python)
-![Privacy](https://img.shields.io/badge/Privacy-100%25%20Offline-green?logo=shield)
+![Privacy](https://img.shields.io/badge/Privacy-Offline%20First-green?logo=shield)
 ![Biometrics](https://img.shields.io/badge/Security-Voice%20Biometrics-red?logo=fingerprint)
 ![Architecture](https://img.shields.io/badge/Architecture-OpenJarvis%20Compliant-purple)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
 
-**A 100% local, privacy-first personal desktop AI assistant inspired by Iron Man's J.A.R.V.I.S. and Stanford's OpenJarvis architecture.**
+**A local-first, privacy-first personal desktop AI assistant inspired by Iron Man's J.A.R.V.I.S. and the OpenJarvis architecture.**
 
 ---
 
 ## 🌟 Overview
 
-**J.A.R.V.I.S. (Offline Edition)** is an on-device personal voice assistant engineered to run entirely on your local hardware with **zero cloud dependencies** and **zero data leaks**.
+**J.A.R.V.I.S. (Offline Edition)** is an on-device personal voice assistant engineered to run entirely on your local hardware, with **no cloud dependency for speech or reasoning**.
 
-It features **biometric speaker voice verification**, ensuring it responds strictly to its enrolled owner. Powered locally by **Ollama**, **Vosk**, **faster-whisper**, and a universal **Windows desktop automation suite**, J.A.R.V.I.S. monitors system telemetry, controls media, launches applications, executes safe shell commands, and retains long-term memory across reboots.
+It supports **voice biometric verification**, which can restrict responses to an enrolled owner when enabled. Powered locally by **Ollama**, **Vosk**, **faster-whisper**, and a universal **Windows desktop automation suite**, J.A.R.V.I.S. monitors system telemetry, controls media, launches applications, executes safe shell commands, and retains long-term memory across reboots.
 
 > [!NOTE]
-> This is the **Offline-First Edition**. An upcoming release will introduce the hybrid online multi-modal extension for web-connected research and vision tasks.
+> This is the **Offline-First Edition**. An upcoming release will introduce the hybrid online multimodal extension for web-connected research and vision tasks.
 
 ---
 
@@ -32,7 +32,7 @@ It features **biometric speaker voice verification**, ensuring it responds stric
 
 ## 🏛️ System Architecture
 
-J.A.R.V.I.S. is built on the **5 core primitives** of the [OpenJarvis](https://github.com/open-jarvis/OpenJarvis) research framework:
+J.A.R.V.I.S. is built on the **six core primitives** of the [OpenJarvis](https://github.com/open-jarvis/OpenJarvis) research framework:
 
 ```text
  ┌────────────────────────────────────────────────────────┐
@@ -50,7 +50,7 @@ J.A.R.V.I.S. is built on the **5 core primitives** of the [OpenJarvis](https://g
  │    2. VOICE BIOMETRIC VERIFIER (Speaker Embeddings)    │
  │       Cosine similarity against voice_profile.npy      │
  └─────────────┬────────────────────────────┬─────────────┘
-               │ (Match < 0.70)             │ (Match >= 0.70)
+               │ (Match < 0.62)             │ (Match >= 0.62)
                ▼                            ▼
       [ REJECT COMMAND ]           [ ACCEPT & CAPTURE ]
                                             │
@@ -83,14 +83,14 @@ J.A.R.V.I.S. is built on the **5 core primitives** of the [OpenJarvis](https://g
 
 ## ✨ Key Features
 
-- **🔐 100% Offline & Private:** No audio or queries leave your machine.
+- **🔐 Offline-First & Private:** Audio and queries stay on your machine; the optional weather feature is the only network call.
 - **🎙️ Speaker Voice Biometrics:** Enrolls 3–5 samples of your voice; rejects unauthorized speakers and background chatter.
 - **⚡ Instant Wake-Word Spotting:** Listens continuously in low-power idle mode for *"Jarvis"* or *"Hey Jarvis"*.
 - **🧠 Local Small Language Model Brain:** Connects to local Ollama (`jarvis`, `qwen2.5:1.5b`, `qwen2.5:3b`, or `llama3.2:3b`) with native JSON function calling.
 - **💾 OpenJarvis Persistent Memory:** Remembers your name, preferences, and facts indefinitely across machine reboots.
-- **📊 Real-Time Hardware & GPU Telemetry:** Reports live CPU %, RAM %, Disk %, Battery status, and NVIDIA GPU temperature and load.
-- **🖥️ Universal Desktop Automation:** Controls volume, windows, applications (VS Code, Chrome, Terminal, etc.), safe shell commands, and screenshots.
-- **🎨 Draggable Floating HUD:** Translucent Tkinter status pill displaying real-time states (`IDLE`, `LISTENING`, `VERIFYING`, `THINKING`, `SPEAKING`).
+- **📊 Real-Time Hardware & GPU Telemetry:** Reports live CPU, RAM, and disk usage, battery status, and NVIDIA GPU temperature and load.
+- **🖥️ Universal Desktop Automation:** Controls volume, windows, and applications (VS Code, Chrome, Terminal, etc.); runs safe shell commands; and captures screenshots.
+- **🎨 Draggable Floating HUD:** Translucent Tkinter status pill displaying real-time states (`IDLE`, `LISTENING`, `VERIFYING`, `THINKING`, `SPEAKING`, `REJECTED`).
 - **🔁 Closed-Loop QLoRA Training Suite:** Logs interaction traces and provides a built-in fine-tuning pipeline for your local GPU.
 
 ---
@@ -99,11 +99,11 @@ J.A.R.V.I.S. is built on the **5 core primitives** of the [OpenJarvis](https://g
 
 | Component | Minimum Specification | Recommended Specification |
 | :--- | :--- | :--- |
-| **Operating System** | Windows 10 / 11 (64-bit) | Windows 11 (64-bit) |
-| **Processor** | Quad-core x64 CPU | 8+ core modern CPU |
-| **Memory (RAM)** | 8 GB RAM | 16 GB+ RAM |
-| **GPU** | Integrated Graphics | NVIDIA GPU with 4GB+ VRAM (e.g. RTX 3050+) |
-| **Python** | Python 3.10 to 3.13 | Python 3.11 / 3.12 |
+| **Operating System** | Windows 10 or 11 (64-bit) | Windows 11 (64-bit) |
+| **Processor** | Quad-core x64 CPU | 8-core or better modern CPU |
+| **Memory (RAM)** | 8 GB RAM | 16 GB or more of RAM |
+| **GPU** | Integrated graphics | NVIDIA GPU with 4 GB or more of VRAM (e.g., RTX 3050 or newer) |
+| **Python** | Python 3.10–3.13 | Python 3.11 or 3.12 |
 | **Inference Engine** | [Ollama](https://ollama.com/) | Ollama (latest) |
 
 ---
@@ -140,17 +140,17 @@ python setup_models.py
 
 ### 5. Enroll Your Voice Profile (One-Time Setup)
 
-To secure Jarvis so it responds **only to your voice**, run the enrollment tool and speak 3 to 5 clear samples when prompted:
+To secure J.A.R.V.I.S. so it responds **only to your voice**, run the enrollment tool and record 3 to 5 clear samples when prompted:
 
 ```powershell
 python enroll_voice.py
 ```
 
-> This creates your encrypted local biometric profile: `voice_profile.npy`.
+> This creates your local voice profile: `voice_profile.npy`.
 
 ### 6. Compile the J.A.R.V.I.S. Ollama Model
 
-Ensure the [Ollama application](https://ollama.com/) is running in your background/system tray, then compile the custom model:
+Ensure the [Ollama application](https://ollama.com/) is running in your system tray or background, then compile the custom model:
 
 ```powershell
 ollama create jarvis -f jarvis.modelfile
@@ -158,7 +158,7 @@ ollama create jarvis -f jarvis.modelfile
 
 ---
 
-## 🎮 Running J.A.R.V.I.S
+## 🎮 Running J.A.R.V.I.S.
 
 Launch the assistant:
 
@@ -168,16 +168,16 @@ python main.py
 
 1. Look for the floating HUD overlay pill showing `IDLE`.
 2. Say: **"Jarvis"** or **"Hey Jarvis"**.
-3. Jarvis authenticates your voice biometrics and replies: *"At your service, sir."*
-4. Give your voice instruction!
+3. If voice verification is enabled, J.A.R.V.I.S. verifies your voice biometrics and replies: *"At your service, sir."*
+4. Give your command!
 
 ---
 
-## 🗣️ Voice Commands Examples
+## 🗣️ Voice Command Examples
 
 | Voice Command | Action Executed |
 | :--- | :--- |
-| *"Jarvis, give me a system briefing."* | Reports time, CPU %, RAM %, Battery %, and GPU telemetry. |
+| *"Jarvis, give me a system briefing."* | Reports time, CPU, RAM, battery, and GPU telemetry. |
 | *"Launch VS Code."* | Opens Visual Studio Code. |
 | *"Open Terminal."* | Opens Windows Terminal / PowerShell. |
 | *"What is our battery level?"* | Reports battery charge percentage and power state. |
@@ -185,7 +185,7 @@ python main.py
 | *"Mute the audio."* | Toggles audio mute. |
 | *"Minimize all windows."* | Shows desktop. |
 | *"Lock the workstation."* | Locks Windows workstation. |
-| *"Jarvis, remember that my project is in D drive."* | Stores persistent fact into `jarvis_memory.json`. |
+| *"Jarvis, remember that my project is in D drive."* | Stores the fact persistently in `jarvis_memory.json`. |
 | *"Activate coding mode."* | Opens VS Code, Terminal, and GitHub simultaneously. |
 | *"Take a screenshot."* | Captures desktop screenshot to your Desktop folder. |
 
@@ -245,12 +245,12 @@ JARVIS_OPEN_SOURCE/
 ## 🗺️ Roadmap
 
 - [x] 100% Offline Core (Vosk + Whisper + Ollama)
-- [x] Biometric Voice Authentication (Owner-only execution)
+- [ ] Biometric Voice Authentication (owner-only execution; opt-in)
 - [x] OpenJarvis Persistent Memory & Trace Logging
 - [x] Hardware & NVIDIA GPU Sensor Telemetry
-- [x] Closed-Loop QLoRA Fine-Tuning Pipeline
+- [ ] Closed-Loop QLoRA Fine-Tuning Pipeline (adapter deployment pending)
 - [ ] Online Hybrid Mode (DuckDuckGo Live Search, Real-Time News API)
-- [ ] Multi-Modal Vision (Camera screenshot OCR & visual reasoning via LLaVA)
+- [ ] Multimodal Vision (camera screenshot OCR and visual reasoning via LLaVA)
 - [ ] Mobile companion sync (Local WebSocket bridge)
 
 ---
