@@ -260,6 +260,8 @@ def train_qlora_adapter(
     print(" J.A.R.V.I.S. QLoRA Training Pipeline (OpenJarvis Engine)")
     print(f" Target Hardware: NVIDIA RTX 3050 (4GB VRAM)")
     print(f" Base Model: {base_model_name}")
+    print(" NOTE: fp16 precision (~3 GB VRAM for base model). On a 4 GB VRAM card,")
+    print("       ensure no other GPU-heavy applications are running to avoid OOM.")
     print("=======================================================\n")
 
     if not os.path.exists(dataset_path):

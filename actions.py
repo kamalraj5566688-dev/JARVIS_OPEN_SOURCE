@@ -6,7 +6,7 @@ import platform
 import shutil
 import time
 import socket
-from typing import Optional, Dict
+from typing import Any, Dict, Optional
 
 import pyautogui
 import psutil
@@ -30,6 +30,11 @@ pyautogui.FAILSAFE = False
 # ----------------- Network Connectivity Helper -----------------
 _last_network_check = 0.0
 _cached_network_status: Optional[bool] = None
+
+# Telemetry cache: avoids repeated blocking psutil/nvidia-smi calls on every
+# system-status / briefing query. Stale after TELEMETRY_TTL seconds.
+_telemetry_cache: Dict[str, Any] = {"data": None, "ts": 0.0}
+TELEMETRY_TTL = 5.0
 
 
 def is_network_available(force_refresh: bool = False, timeout: float = 0.8) -> bool:
@@ -82,6 +87,11 @@ class DesktopController:
     @staticmethod
     def system_briefing() -> str:
         """Provides a comprehensive JARVIS telemetry briefing."""
+        cached = _telemetry_cache["data"]
+        now = time.time()
+        if cached is not None and (now - _telemetry_cache["ts"]) < TELEMETRY_TTL:
+            return cached
+
         try:
             now_str = time.strftime("%I:%M %p")
             cpu = psutil.cpu_percent(interval=0.2)
@@ -111,7 +121,10 @@ class DesktopController:
             except Exception:
                 pass
 
-            return f"Good day, sir. The time is {now_str}. CPU load is at {cpu}%, RAM utilization is at {ram}%, {batt_info}{gpu_info}. All core systems are nominal."
+            result = f"Good day, sir. The time is {now_str}. CPU load is at {cpu}%, RAM utilization is at {ram}%, {batt_info}{gpu_info}. All core systems are nominal."
+            _telemetry_cache["data"] = result
+            _telemetry_cache["ts"] = now
+            return result
         except Exception as e:
             return f"System briefing unavailable due to sensor error: {str(e)}, sir."
 
@@ -302,7 +315,7 @@ class DesktopController:
 
         # Detect local files or addresses which can always open offline
         is_local = (
-            target_clean.startswith(("localhost", "127.0.0.1", "file://", "http://localhost", "http://127.0.0.1"))
+            target_clean.startswith(("file://", "http://localhost", "http://127.0.0.1"))
             or target_clean.endswith((".html", ".htm"))
             or os.path.exists(target_clean)
         )
@@ -429,6 +442,11 @@ class DesktopController:
     @staticmethod
     def system_status() -> str:
         """Reports real-time CPU, RAM, Disk, and Battery diagnostics."""
+        cached = _telemetry_cache["data"]
+        now = time.time()
+        if cached is not None and (now - _telemetry_cache["ts"]) < TELEMETRY_TTL:
+            return cached
+
         try:
             cpu = psutil.cpu_percent(interval=0.2)
             ram = psutil.virtual_memory().percent
@@ -445,7 +463,10 @@ class DesktopController:
                 plugged = "charging" if battery.power_plugged else "on battery power"
                 batt_str = f", battery is at {battery.percent}% and {plugged}"
 
-            return f"CPU utilization is at {cpu}%, RAM is at {ram}%{disk_str}{batt_str}, sir."
+            result = f"CPU utilization is at {cpu}%, RAM is at {ram}%{disk_str}{batt_str}, sir."
+            _telemetry_cache["data"] = result
+            _telemetry_cache["ts"] = now
+            return result
         except Exception as e:
             return f"Diagnostics sensor error: {str(e)}, sir."
 

@@ -23,6 +23,21 @@ from jarvis_memory import JarvisMemory
 from trace_logger import TraceLogger
 
 
+# Module-level singleton Ollama client: constructed once and reused across
+# queries to avoid per-turn connection overhead.
+_ollama_client: Optional[Any] = None
+_ollama_client_host: Optional[str] = None
+
+
+def _get_ollama_client(host: str) -> Any:
+    """Return a cached Ollama client for the given host."""
+    global _ollama_client, _ollama_client_host
+    if _ollama_client is None or _ollama_client_host != host:
+        _ollama_client = ollama.Client(host=host, timeout=10.0)
+        _ollama_client_host = host
+    return _ollama_client
+
+
 # ==============================================================================
 # 1. JARVIS MASTER SYSTEM PROMPT
 # ==============================================================================
@@ -744,7 +759,7 @@ class JarvisBrain:
 
         # 2. Query Ollama Intelligence with bounded timeout
         try:
-            client = ollama.Client(host=self.ollama_host, timeout=10.0)
+            client = _get_ollama_client(self.ollama_host)
             response = client.chat(
                 model=self.model_name,
                 messages=messages,

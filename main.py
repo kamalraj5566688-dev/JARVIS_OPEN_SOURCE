@@ -62,12 +62,35 @@ OLLAMA_MODEL_PREFERENCE = [
     "qwen2.5", "llama3.2", "llama3.1", "mistral", "gemma"
 ]
 
-print("Loading wake word engine (Vosk Indian English)...")
-vosk_model_path = os.path.join(_base_dir, "models", "vosk-model-small-en-in-0.4")
-if not os.path.exists(vosk_model_path):
-    vosk_model_path = "models/vosk-model-small-en-in-0.4"
-vosk_model = VoskModel(vosk_model_path)
-rec = KaldiRecognizer(vosk_model, SAMPLE_RATE)
+# Lazy-initialized Vosk wake-word engine (avoids import-time crash if model missing)
+_vosk_model = None
+_vosk_recognizer = None
+
+
+def _get_vosk_recognizer():
+    """Initialize Vosk on first use; returns (model, recognizer) or (None, None)."""
+    global _vosk_model, _vosk_recognizer
+    if _vosk_recognizer is not None:
+        return _vosk_model, _vosk_recognizer
+    if _vosk_model is False:  # previously attempted and failed
+        return None, None
+    vosk_model_path = os.path.join(_base_dir, "models", "vosk-model-small-en-in-0.4")
+    if not os.path.exists(vosk_model_path):
+        vosk_model_path = "models/vosk-model-small-en-in-0.4"
+    if os.path.exists(vosk_model_path):
+        try:
+            _vosk_model = VoskModel(vosk_model_path)
+            _vosk_recognizer = KaldiRecognizer(_vosk_model, SAMPLE_RATE)
+            print("[+] Vosk wake-word engine loaded.")
+        except Exception as e:
+            print(f"[!] Vosk model load failed: {e}. Wake-word detection unavailable.")
+            _vosk_model = False
+            _vosk_recognizer = None
+    else:
+        print("[!] Vosk model not found at expected path. Wake-word detection unavailable until model is downloaded.")
+        _vosk_model = False
+    return _vosk_model, _vosk_recognizer
+
 
 print("Initializing Speech-to-Text engine (faster-whisper)...")
 speech_engine = SpeechEngine(model_size="base.en", device="cpu", compute_type="int8")
@@ -156,19 +179,29 @@ def poll_ollama_models():
         return []
 
 
-_available_models = poll_ollama_models()
-if _available_models:
-    if OLLAMA_MODEL in _available_models:
-        ACTIVE_OLLAMA_MODEL = OLLAMA_MODEL
-    else:
-        ACTIVE_OLLAMA_MODEL = next(
-            (m for m in OLLAMA_MODEL_PREFERENCE if m in _available_models),
-            _available_models[0],
-        )
-    print(f"[Ollama] Using model: {ACTIVE_OLLAMA_MODEL}")
-else:
-    ACTIVE_OLLAMA_MODEL = OLLAMA_MODEL
-    print(f"[Ollama] Using configured model: {ACTIVE_OLLAMA_MODEL} (daemon offline)")
+# Lazy Ollama model selection (avoids import-time daemon spawn / 4 s wait)
+_available_models = None
+ACTIVE_OLLAMA_MODEL = OLLAMA_MODEL
+
+
+def _get_active_ollama_model():
+    """Resolve the active Ollama model on first use, not at import time."""
+    global _available_models, ACTIVE_OLLAMA_MODEL
+    if _available_models is None:
+        _available_models = poll_ollama_models()
+        if _available_models:
+            if OLLAMA_MODEL in _available_models:
+                ACTIVE_OLLAMA_MODEL = OLLAMA_MODEL
+            else:
+                ACTIVE_OLLAMA_MODEL = next(
+                    (m for m in OLLAMA_MODEL_PREFERENCE if m in _available_models),
+                    _available_models[0],
+                )
+            print(f"[Ollama] Using model: {ACTIVE_OLLAMA_MODEL}")
+        else:
+            ACTIVE_OLLAMA_MODEL = OLLAMA_MODEL
+            print(f"[Ollama] Using configured model: {ACTIVE_OLLAMA_MODEL} (daemon offline)")
+    return ACTIVE_OLLAMA_MODEL
 
 
 def audio_callback(indata, frames, time_info, status):
@@ -433,7 +466,7 @@ conversation_history = deque(maxlen=6)
 
 def execute_intent(command: str) -> str:
     """Routes a command through the JarvisBrain cognitive and tool engine with error recovery."""
-    jarvis_brain.model_name = ACTIVE_OLLAMA_MODEL
+    jarvis_brain.model_name = _get_active_ollama_model()
     jarvis_brain.ollama_host = OLLAMA_HOST
     try:
         return jarvis_brain.process_query(command)
@@ -712,16 +745,20 @@ def main():
     with stream:
         print("[Vosk] Listening for wake word ('Jarvis' or press ENTER)...", flush=True)
         while True:
+            _, rec = _get_vosk_recognizer()
+
             # Instant Keyboard trigger: Press ENTER or Space in terminal anytime
             if msvcrt.kbhit():
                 ch = msvcrt.getch()
                 if ch in [b'\r', b'\n', b' ']:
                     print("\n[!] Keyboard trigger activated! Listening for command...", flush=True)
-                    rec.Reset()
+                    if rec is not None:
+                        rec.Reset()
                     _drain_queue()
                     handle_wake(None, ui_pill, pre_extracted_command="")
                     wake_ring.clear()
-                    rec.Reset()
+                    if rec is not None:
+                        rec.Reset()
                     print("\n[Vosk] Listening for 'Jarvis' (or press ENTER)...", flush=True)
                     continue
 
@@ -734,23 +771,25 @@ def main():
 
             heard_text = ""
             is_final = False
-            if rec.AcceptWaveform(data):
-                res = json.loads(rec.Result())
-                heard_text = res.get("text", "").lower().strip()
-                is_final = True
-                if heard_text:
-                    print(f"\n[Vosk heard]: '{heard_text}'", flush=True)
-            else:
-                part = json.loads(rec.PartialResult())
-                heard_text = part.get("partial", "").lower().strip()
-                if heard_text:
-                    print(f"  [Hearing]: {heard_text}   \r", end="", flush=True)
+            if rec is not None:
+                if rec.AcceptWaveform(data):
+                    res = json.loads(rec.Result())
+                    heard_text = res.get("text", "").lower().strip()
+                    is_final = True
+                    if heard_text:
+                        print(f"\n[Vosk heard]: '{heard_text}'", flush=True)
+                else:
+                    part = json.loads(rec.PartialResult())
+                    heard_text = part.get("partial", "").lower().strip()
+                    if heard_text:
+                        print(f"  [Hearing]: {heard_text}   \r", end="", flush=True)
 
             if heard_text:
                 triggered, command_tail = extract_wake_and_command(heard_text)
                 if triggered:
                     print(f"\n[!] Wake word triggered: '{heard_text}'", flush=True)
-                    rec.Reset()
+                    if rec is not None:
+                        rec.Reset()
 
                     wake_audio = b"".join(wake_ring)
                     _drain_queue()
@@ -758,7 +797,8 @@ def main():
                     handle_wake(wake_audio, ui_pill, pre_extracted_command=command_tail)
 
                     wake_ring.clear()
-                    rec.Reset()
+                    if rec is not None:
+                        rec.Reset()
                     print("\n[Vosk] Listening for 'Jarvis' (or press ENTER)...", flush=True)
 
 
