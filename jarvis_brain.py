@@ -545,8 +545,31 @@ class JarvisBrain:
 
         return None
 
+    ALLOWED_TOOL_METHODS = {
+        "launch_app",
+        "open_site",
+        "play_youtube",
+        "search_web",
+        "get_time_date",
+        "get_weather",
+        "media_control",
+        "window_management",
+        "system_status",
+        "system_briefing",
+        "take_screenshot",
+        "remember_fact",
+        "run_macro",
+        "run_command",
+        "learning_status",
+        "trigger_self_training",
+    }
+
     def execute_tool(self, func_name: str, args: Dict[str, Any]) -> str:
-        """Invokes the corresponding action method in DesktopController."""
+        """Invokes an allowlisted action method in DesktopController."""
+        if func_name not in self.ALLOWED_TOOL_METHODS:
+            print(f"[Brain] Error: Tool '{func_name}' is not allowlisted.", flush=True)
+            return f"I could not locate the execution module for {func_name}, sir."
+
         func = getattr(DesktopController, func_name, None)
         if not func:
             print(f"[Brain] Error: Tool '{func_name}' not found on DesktopController.", flush=True)
@@ -557,11 +580,7 @@ class JarvisBrain:
             result = func(**args)
             return result
         except TypeError as te:
-            # Handle possible argument mismatches gracefully
-            try:
-                return func()
-            except Exception:
-                return f"Error executing tool {func_name}: {str(te)}"
+            return f"Error executing tool {func_name}: argument mismatch ({str(te)}), sir."
         except Exception as e:
             return f"An operational error occurred while running {func_name}: {str(e)}"
 
@@ -660,7 +679,7 @@ class JarvisBrain:
 
         # Search / Google (handles offline gracefully)
         if "search" in cmd or "google" in cmd:
-            q = re.sub(r"(search|google|for|on|the|web)\s*", "", cmd).strip()
+            q = re.sub(r"\b(search|google|for|on|the|web)\b\s*", "", cmd).strip()
             if q:
                 return DesktopController.search_web(q)
 

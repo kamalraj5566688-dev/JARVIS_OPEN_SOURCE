@@ -17,6 +17,29 @@ TARGET_PATH = os.path.join(MODEL_DIR, MODEL_NAME)
 ZIP_PATH = os.path.join(MODEL_DIR, f"{MODEL_NAME}.zip")
 
 
+KOKORO_RELEASE_BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
+KOKORO_DIR = os.path.join(MODEL_DIR, "kokoro")
+KOKORO_FILES = {
+    "kokoro-v1.0.onnx": f"{KOKORO_RELEASE_BASE}/kokoro-v1.0.onnx",
+    "voices-v1.0.bin": f"{KOKORO_RELEASE_BASE}/voices-v1.0.bin",
+}
+
+
+def _download_with_progress(url: str, dest_path: str):
+    """Downloads a remote file to dest_path while printing MB progress."""
+    def progress(blocks, block_size, total_size):
+        downloaded = blocks * block_size
+        pct = (downloaded / total_size) * 100 if total_size > 0 else 0
+        sys.stdout.write(
+            f"\r      Progress: {downloaded / (1024*1024):.1f} MB / "
+            f"{total_size / (1024*1024):.1f} MB ({pct:.1f}%)"
+        )
+        sys.stdout.flush()
+
+    urllib.request.urlretrieve(url, dest_path, reporthook=progress)
+    print()
+
+
 def setup_vosk_model():
     os.makedirs(MODEL_DIR, exist_ok=True)
 
@@ -29,15 +52,9 @@ def setup_vosk_model():
     print("=======================================================")
     print(f"[1/3] Downloading offline speech model from:\n      {MODEL_URL}...")
 
-    def progress(blocks, block_size, total_size):
-        downloaded = blocks * block_size
-        pct = (downloaded / total_size) * 100 if total_size > 0 else 0
-        sys.stdout.write(f"\r      Progress: {downloaded / (1024*1024):.1f} MB / {total_size / (1024*1024):.1f} MB ({pct:.1f}%)")
-        sys.stdout.flush()
-
     try:
-        urllib.request.urlretrieve(MODEL_URL, ZIP_PATH, reporthook=progress)
-        print("\n[2/3] Extracting archive...")
+        _download_with_progress(MODEL_URL, ZIP_PATH)
+        print("[2/3] Extracting archive...")
         with zipfile.ZipFile(ZIP_PATH, 'r') as zip_ref:
             zip_ref.extractall(MODEL_DIR)
 
@@ -52,5 +69,22 @@ def setup_vosk_model():
         print(f"    and extract it into the '{MODEL_DIR}/' directory.")
 
 
+def setup_kokoro_tts():
+    """Downloads Kokoro-ONNX model files for identical female TTS online and offline."""
+    os.makedirs(KOKORO_DIR, exist_ok=True)
+    for filename, url in KOKORO_FILES.items():
+        dest = os.path.join(KOKORO_DIR, filename)
+        if os.path.exists(dest) and os.path.getsize(dest) > 0:
+            print(f"[+] Kokoro TTS asset already exists at '{dest}'. No action required.")
+            continue
+        print(f"[+] Downloading Kokoro TTS asset '{filename}' from:\n    {url}")
+        try:
+            _download_with_progress(url, dest)
+            print(f"[+] Installed '{dest}'.")
+        except Exception as e:
+            print(f"\n[!] Error downloading {filename}: {e}")
+
+
 if __name__ == "__main__":
     setup_vosk_model()
+    setup_kokoro_tts()

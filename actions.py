@@ -500,22 +500,50 @@ class DesktopController:
 
     @staticmethod
     def run_command(command: str) -> str:
-        """Runs a safe shell/terminal command and returns concise stdout, accurately reporting errors."""
+        """Runs an allowlisted shell command (no shell=True) and returns concise stdout."""
         cmd_strip = command.strip()
         if not cmd_strip:
             return "No command was provided to execute, sir."
 
-        dangerous = ["rmdir /s", "del /f", "format", "mkfs", "rm -rf", ":(){ :|:& };:"]
-        if any(d in cmd_strip.lower() for d in dangerous):
-            return "Security alert: That command is restricted by safety protocols, sir."
+        # Reject shell metacharacters outright; never invoke through a shell.
+        if any(ch in cmd_strip for ch in ["&", "|", ";", "<", ">", "`", "$", "(", ")", "{", "}", "\n", "\r"]):
+            return "Security alert: That command contains restricted shell metacharacters, sir."
+
+        parts = cmd_strip.split()
+        if not parts:
+            return "No command was provided to execute, sir."
+
+        binary = parts[0].lower()
+        # Allowlist of safe, read-only-style binaries with permitted sub-commands/args.
+        ALLOWED = {
+            "git": {"status", "diff", "log", "branch", "remote"},
+            "dir": set(),
+            "echo": set(),
+            "whoami": set(),
+            "hostname": set(),
+            "ver": set(),
+            "systeminfo": set(),
+            "tasklist": set(),
+            "ipconfig": set(),
+            "cd": set(),
+        }
+
+        if binary not in ALLOWED:
+            return f"Security alert: '{binary}' is not an allowed command, sir."
+
+        args = parts[1:]
+        if binary == "git":
+            bad = set(args) - ALLOWED["git"]
+            if bad:
+                return f"Security alert: git argument(s) not allowed: {', '.join(sorted(bad))}, sir."
 
         try:
             res = subprocess.run(
-                cmd_strip, 
-                shell=True, 
-                capture_output=True, 
-                text=True, 
-                timeout=6
+                [binary] + args,
+                shell=False,
+                capture_output=True,
+                text=True,
+                timeout=6,
             )
             output = res.stdout.strip() or res.stderr.strip()
             if res.returncode != 0:
@@ -528,6 +556,8 @@ class DesktopController:
             return f"Command returned: {first_line}, sir."
         except subprocess.TimeoutExpired:
             return "Command execution timed out after six seconds, sir."
+        except FileNotFoundError:
+            return f"Command '{binary}' not found on this system, sir."
         except Exception as e:
             return f"Execution failed: {str(e)}"
 

@@ -76,6 +76,8 @@ zipp
 # ---------------- Jaddu Voice Assistant (Jaddu-specific) ----------------
 # Local LLM (Ollama daemon + python client)
 ollama
+# Local Neural TTS (same female voice online & offline)
+kokoro-onnx
 # Voice biometrics (speaker verification)
 resemblyzer
 # webrtcvad wheels package provides the `webrtcvad` module on newer Pythons

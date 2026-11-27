@@ -12,6 +12,7 @@ Usage:
     ok, similarity = verifier.verify(audio_bytes)   # (is_owner, score)
 """
 
+import json
 import os
 from datetime import datetime
 
@@ -47,23 +48,27 @@ class SpeakerVerifier:
             self._encoder = VoiceEncoder(device="cpu", verbose=False)
         return self._encoder
 
+    def _meta_path(self) -> str:
+        return self.profile_path + ".meta.json"
+
     def _load_profile(self):
-        """Reads the enrolled voice profile from disk. Returns dict or None."""
+        """Reads the enrolled voice profile from disk. Returns dict or None.
+
+        Uses allow_pickle=False so a tampered .npy payload cannot execute
+        arbitrary code via numpy's pickle support. Old pickle-based profiles
+        are rejected and trigger re-enrollment.
+        """
         try:
-            data = np.load(self.profile_path, allow_pickle=True)
-            obj = data.item() if data.ndim == 0 else data
-            if isinstance(obj, dict) and "embedding" in obj:
-                emb = np.asarray(obj["embedding"], dtype=np.float32)
-                if emb.shape == (EMBEDDING_SIZE,):
-                    return obj
-                return None
-            # Legacy support: a bare 256-D numpy array
-            arr = np.asarray(obj, dtype=np.float32).reshape(-1)
+            data = np.load(self.profile_path, allow_pickle=False)
+            arr = np.asarray(data, dtype=np.float32).reshape(-1)
             if arr.shape == (EMBEDDING_SIZE,):
                 return {"embedding": arr}
             return None
         except Exception as e:
-            print(f"[SpeakerVerifier] Failed to load voice profile: {e}")
+            print(
+                f"[SpeakerVerifier] Failed to load voice profile ({e}); "
+                "pickle-based profiles are no longer supported. Re-enroll."
+            )
             return None
     # ------------------------------------------------------------------ #
     # Public API
@@ -138,20 +143,27 @@ class SpeakerVerifier:
     # Enrollment helpers
     # ------------------------------------------------------------------ #
     def save_profile(self, embedding, n_samples=1, threshold=None, extra=None):
-        """Persists the enrolled owner embedding to voice_profile.npy."""
+        """Persists the enrolled owner embedding to voice_profile.npy.
+
+        The embedding is written as a plain float32 array (allow_pickle=False)
+        so a tampered .npy cannot execute code. Metadata is stored in a sidecar
+        JSON file.
+        """
         emb = np.asarray(embedding, dtype=np.float32).reshape(-1)
         if emb.shape != (EMBEDDING_SIZE,):
             raise ValueError(f"Embedding must be {EMBEDDING_SIZE}-D, got {emb.shape}")
+        np.save(self.profile_path, emb)
         record = {
-            "embedding": emb,
             "created_at": datetime.now().isoformat(timespec="seconds"),
             "n_samples": int(n_samples),
             "threshold": float(threshold or self.threshold),
         }
         if extra:
             record.update(extra)
-        np.save(self.profile_path, record)
-        self._enrolled = record
+        meta_path = self._meta_path()
+        with open(meta_path, "w", encoding="utf-8") as f:
+            json.dump(record, f, indent=2, ensure_ascii=False)
+        self._enrolled = {**record, "embedding": emb}
         print(f"[SpeakerVerifier] Voice profile saved to {self.profile_path}")
 
     def self_test(self, samples):

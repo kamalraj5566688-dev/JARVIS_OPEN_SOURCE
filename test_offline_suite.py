@@ -421,5 +421,46 @@ class TestSettingsFlags(unittest.TestCase):
             self.assertEqual(env_float("JARVIS_VERIFY_THRESHOLD", 0.62), 0.62)
 
 
+class TestFemaleVoiceTTS(unittest.TestCase):
+    """Verifies unified female Kokoro TTS synthesis and SAPI5 female fallback."""
+
+    def test_prepare_spoken_text_normalizes_jarvis(self):
+        from audio_io import SpeechEngine
+        self.assertEqual(SpeechEngine._prepare_spoken_text("J.A.R.V.I.S. is ready."), "Jarvis is ready.")
+
+    def test_kokoro_synthesizes_female_audio_offline(self):
+        """Kokoro ONNX model synthesizes non-empty audio using a female voice without network."""
+        from audio_io import SpeechEngine
+        with patch("audio_io.sd.play") as mock_play, patch("audio_io.sd.wait") as mock_wait:
+            engine = SpeechEngine()
+            self.assertIsNotNone(engine.kokoro, "Kokoro ONNX engine should initialize from local models/")
+            self.assertTrue(engine.tts_voice.startswith(("bf_", "af_")), f"Expected female voice, got {engine.tts_voice}")
+            engine.speak("At your service, sir. J.A.R.V.I.S. systems are online.")
+            mock_play.assert_called_once()
+            samples = mock_play.call_args[0][0]
+            sample_rate = mock_play.call_args[1]["samplerate"]
+            self.assertGreater(len(samples), 1000)
+            self.assertEqual(sample_rate, 24000)
+            mock_wait.assert_called_once()
+
+    def test_sapi5_fallback_prefers_female_voice(self):
+        """When Kokoro models are absent, SAPI5 fallback must select a female voice over male voices."""
+        import audio_io
+        male_voice = MagicMock()
+        male_voice.name = "Microsoft George - English (United Kingdom)"
+        male_voice.id = "voice_george"
+        female_voice = MagicMock()
+        female_voice.name = "Microsoft Zira Desktop - English (United States)"
+        female_voice.id = "voice_zira"
+        mock_tts = MagicMock()
+        mock_tts.getProperty.return_value = [male_voice, female_voice]
+
+        with patch.dict(os.environ, {"JARVIS_KOKORO_MODEL": "nonexistent_kokoro.onnx"}, clear=False), \
+             patch("audio_io.pyttsx3.init", return_value=mock_tts), \
+             patch("faster_whisper.WhisperModel", side_effect=RuntimeError("skip stt in unit test")):
+            audio_io.SpeechEngine()
+            mock_tts.setProperty.assert_any_call("voice", "voice_zira")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

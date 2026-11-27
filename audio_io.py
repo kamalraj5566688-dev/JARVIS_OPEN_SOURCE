@@ -1,7 +1,9 @@
 import os
 import re
+import threading
 import numpy as np
 import pyttsx3
+import sounddevice as sd
 from dotenv import load_dotenv
 
 # Ensure environment variables are loaded
@@ -20,19 +22,57 @@ if "HF_HUB_CACHE" not in os.environ and os.path.exists(r"E:\.cache\huggingface\h
 
 class SpeechEngine:
     def __init__(self, model_size="base.en", device="cpu", compute_type="int8"):
-        # Initialize Text-To-Speech engine with JARVIS voice profile
-        self.tts = pyttsx3.init()
+        self._tts_lock = threading.Lock()
+        self.kokoro = None
+        self.tts = None
+
+        # Primary TTS: Kokoro-ONNX (identical female neural voice online & offline)
+        self.tts_voice = os.environ.get("JARVIS_TTS_VOICE", "bf_emma").strip() or "bf_emma"
+        default_lang = "en-gb" if self.tts_voice.startswith(("bf_", "bm_")) else "en-us"
+        self.tts_lang = os.environ.get("JARVIS_TTS_LANG", default_lang).strip() or default_lang
         try:
-            # SAPI5 voice selection (prefer David or British voice)
-            voices = self.tts.getProperty("voices")
+            self.tts_speed = float(os.environ.get("JARVIS_TTS_SPEED", "1.0"))
+        except ValueError:
+            self.tts_speed = 1.0
+
+        kokoro_model = os.environ.get(
+            "JARVIS_KOKORO_MODEL",
+            os.path.join(_base_dir, "models", "kokoro", "kokoro-v1.0.onnx"),
+        )
+        kokoro_voices = os.environ.get(
+            "JARVIS_KOKORO_VOICES",
+            os.path.join(_base_dir, "models", "kokoro", "voices-v1.0.bin"),
+        )
+        if os.path.exists(kokoro_model) and os.path.exists(kokoro_voices):
+            try:
+                from kokoro_onnx import Kokoro
+                self.kokoro = Kokoro(kokoro_model, kokoro_voices)
+                available_voices = self.kokoro.get_voices()
+                if self.tts_voice not in available_voices:
+                    fallback_female = next(
+                        (v for v in ("bf_emma", "af_heart", "bf_isabella", "af_bella") if v in available_voices),
+                        next((v for v in available_voices if v.startswith(("bf_", "af_"))), None),
+                    )
+                    if fallback_female:
+                        self.tts_voice = fallback_female
+                        self.tts_lang = "en-gb" if fallback_female.startswith("bf_") else "en-us"
+                print(f"[TTS] Kokoro neural voice active: {self.tts_voice} ({self.tts_lang})", flush=True)
+            except Exception as e:
+                print(f"[Warning] Kokoro TTS unavailable ({e}); using SAPI5 fallback.", flush=True)
+
+        # Fallback TTS: offline Windows SAPI5 (female voice preference)
+        try:
+            self.tts = pyttsx3.init()
+            voices = self.tts.getProperty("voices") or []
+            female_markers = ("hazel", "zira", "sonia", "aria", "libby", "susan", "helena", "female")
             preferred_voice = None
-            for v in voices:
-                v_name = v.name.lower()
-                if "british" in v_name or "george" in v_name or "hazel" in v_name:
-                    preferred_voice = v.id
+            for marker in female_markers:
+                for v in voices:
+                    if marker in v.name.lower():
+                        preferred_voice = v.id
+                        break
+                if preferred_voice:
                     break
-                elif "david" in v_name and not preferred_voice:
-                    preferred_voice = v.id
             if preferred_voice:
                 self.tts.setProperty("voice", preferred_voice)
 
@@ -60,14 +100,40 @@ class SpeechEngine:
         except Exception as e:
             print(f"[Warning] Could not initialize faster_whisper: {e}")
 
+    @staticmethod
+    def _prepare_spoken_text(text: str) -> str:
+        """Normalizes acronyms so TTS pronounces them smoothly."""
+        return re.sub(r"\bJ\.A\.R\.V\.I\.S\.?", "Jarvis", text).strip()
+
     def speak(self, text: str):
-        """Converts text to speech and prints response."""
+        """Converts text to speech (identical voice online & offline) and prints response."""
         print(f"[J.A.R.V.I.S.]: {text}", flush=True)
-        try:
-            self.tts.say(text)
-            self.tts.runAndWait()
-        except Exception as e:
-            print(f"[TTS Error]: {e}", flush=True)
+        spoken_text = self._prepare_spoken_text(text)
+        if not spoken_text:
+            return
+
+        with self._tts_lock:
+            if self.kokoro is not None:
+                try:
+                    samples, sample_rate = self.kokoro.create(
+                        spoken_text,
+                        voice=self.tts_voice,
+                        speed=self.tts_speed,
+                        lang=self.tts_lang,
+                    )
+                    if samples is not None and len(samples) > 0:
+                        sd.play(samples, samplerate=sample_rate)
+                        sd.wait()
+                    return
+                except Exception as e:
+                    print(f"[TTS Kokoro Error]: {e}", flush=True)
+
+            if self.tts is not None:
+                try:
+                    self.tts.say(spoken_text)
+                    self.tts.runAndWait()
+                except Exception as e:
+                    print(f"[TTS Error]: {e}", flush=True)
 
     def transcribe(self, audio_bytes: bytes) -> str:
         """Transcribes PCM 16-bit mono audio bytes into text."""

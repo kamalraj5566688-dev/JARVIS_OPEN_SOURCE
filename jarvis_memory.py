@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import time
 from typing import Dict, Any, List, Optional
 
@@ -12,19 +13,25 @@ DEFAULT_MEMORY = {
         "default_browser": "chrome",
         "preferred_editor": "vscode",
         "music_platform": "youtube_music",
-        "notes": "Authorized owner with verified voice biometric profile."
+        "notes": "Authorized owner with verified voice biometric profile.",
     },
     "preferences": {
         "voice_style": "British, formal, concise, calm",
         "response_brevity": "short",  # 1-2 sentences for spoken audio
-        "safe_mode": True
+        "safe_mode": True,
     },
     "facts": {
         "workspace": "E:/VOICE ASS",
-        "assistant_name": "J.A.R.V.I.S."
+        "assistant_name": "J.A.R.V.I.S.",
     },
-    "recent_interactions": []
+    "recent_interactions": [],
 }
+
+# Tool-call / JSON tags that must never reach the LLM system prompt.
+_TOOL_TAG_RE = re.compile(r"<tool_call>[\s\S]*?</tool_call>", re.IGNORECASE)
+_JSON_LINE_RE = re.compile(r"^\s*\{.*\}\s*$", re.IGNORECASE)
+_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+MAX_FACT_LEN = 500
 
 
 def _deep_merge(base: dict, override: dict) -> dict:
@@ -38,12 +45,39 @@ def _deep_merge(base: dict, override: dict) -> dict:
     return merged
 
 
+def _sanitize_fact_key(key: str) -> str:
+    """Sanitize a memory fact key so it cannot inject prompt directives."""
+    if not isinstance(key, str):
+        key = str(key)
+    key = _TOOL_TAG_RE.sub("", key)
+    key = _CONTROL_RE.sub(" ", key)
+    key = re.sub(r"\s+", " ", key).strip().lower()
+    return key
+
+
+def _sanitize_fact_value(value: Any) -> str:
+    """Sanitize a memory fact value before it is persisted or injected into a prompt.
+
+    Strips embedded tool-call tags, JSON objects, control characters, and
+    collapses whitespace. Length is capped to prevent prompt bloat.
+    """
+    if not isinstance(value, str):
+        value = str(value)
+    value = _TOOL_TAG_RE.sub("", value)
+    value = _CONTROL_RE.sub(" ", value)
+    lines = [ln for ln in value.splitlines() if not _JSON_LINE_RE.match(ln)]
+    value = " ".join(lines)
+    value = re.sub(r"\s+", " ", value).strip()
+    return value[:MAX_FACT_LEN]
+
+
 class JarvisMemory:
     """
     OpenJarvis Persistent Memory Layer.
     Maintains long-term user profile, persistent facts, and conversation history
     across system restarts without catastrophic forgetting.
     """
+
     def __init__(self, memory_path: str = MEMORY_FILE):
         self.memory_path = memory_path
         self.data: Dict[str, Any] = self._load()
@@ -81,15 +115,19 @@ class JarvisMemory:
         return self.data.get("facts", {}).get(key.lower(), default)
 
     def set_fact(self, key: str, value: Any) -> str:
-        """Stores or updates a long-term fact with persistence verification."""
-        clean_key = key.strip().lower()
+        """Stores or updates a long-term fact with persistence verification.
+
+        The value is sanitized before storage so a spoken fact cannot inject
+        tool-call tags or JSON directives into the system prompt.
+        """
+        clean_key = _sanitize_fact_key(key)
         if not clean_key:
             return "Fact key cannot be empty, sir."
         if "facts" not in self.data:
             self.data["facts"] = {}
-        self.data["facts"][clean_key] = value
+        self.data["facts"][clean_key] = _sanitize_fact_value(value)
         saved = self.save()
-        if saved and self.get_fact(clean_key) == value:
+        if saved and self.get_fact(clean_key) == _sanitize_fact_value(value):
             return f"I have committed '{key}' to permanent memory, sir."
         return f"Failed to commit '{key}' to permanent memory due to a storage failure, sir."
 
@@ -99,7 +137,7 @@ class JarvisMemory:
     def set_user_name(self, name: str) -> bool:
         if "user_profile" not in self.data:
             self.data["user_profile"] = {}
-        self.data["user_profile"]["name"] = name.strip()
+        self.data["user_profile"]["name"] = _sanitize_fact_value(name)
         return self.save()
 
     # ---------------- Interaction Logging ----------------
@@ -111,7 +149,7 @@ class JarvisMemory:
             "time_str": time.strftime("%Y-%m-%d %H:%M:%S"),
             "user": user_text,
             "assistant": assistant_text,
-            "tool": tool_used
+            "tool": tool_used,
         }
         history: List[Dict[str, Any]] = self.data.setdefault("recent_interactions", [])
         history.append(turn)
@@ -133,16 +171,24 @@ class JarvisMemory:
     def build_system_context(self) -> str:
         """
         Constructs dynamic memory context for injection into Jarvis's system prompt.
+
+        Fact values are sanitized at write time; this layer re-sanitizes for
+        defense in depth so stored data can never inject LLM directives.
         """
-        user_name = self.get_user_name()
+        user_name = _sanitize_fact_value(self.get_user_name())
         facts = self.data.get("facts", {})
-        facts_summary = ", ".join([f"{k}: {v}" for k, v in list(facts.items())[:6]]) if facts else "None"
-        
+        safe_facts = {
+            k: _sanitize_fact_value(v) for k, v in facts.items()
+        }
+        facts_summary = ", ".join(
+            [f"{k}: {v}" for k, v in list(safe_facts.items())[:6]]
+        ) if safe_facts else "None"
+
         context_str = (
             f"\n[JARVIS MEMORY CONTEXT]\n"
             f"- Addressing User As: {user_name}\n"
             f"- Known Facts: {facts_summary}\n"
             f"- System Time: {time.strftime('%I:%M %p, %A')}\n"
-            f"- Workspace: {facts.get('workspace', 'Active desktop')}\n"
+            f"- Workspace: {safe_facts.get('workspace', 'Active desktop')}"
         )
         return context_str

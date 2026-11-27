@@ -92,7 +92,7 @@ print("Initializing OpenJarvis Memory & Trace Logger...")
 memory = JarvisMemory()
 trace_logger = TraceLogger()
 
-audio_queue = queue.Queue()
+audio_queue = queue.Queue(maxsize=200)  # bounded to prevent unbounded memory growth
 
 # ----------------- Ollama (local LLM) setup -----------------
 os.environ["OLLAMA_HOST"] = OLLAMA_HOST
@@ -173,7 +173,15 @@ else:
 def audio_callback(indata, frames, time_info, status):
     if status:
         pass
-    audio_queue.put(bytes(indata))
+    try:
+        audio_queue.put_nowait(bytes(indata))
+    except queue.Full:
+        # Drop the oldest frame to keep up with real-time audio
+        try:
+            audio_queue.get_nowait()
+        except queue.Empty:
+            pass
+        audio_queue.put_nowait(bytes(indata))
 
 
 def calculate_rms(audio_bytes: bytes) -> float:
