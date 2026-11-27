@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------
+  # Lint: enforce formatting and style rules on every change
+  # ---------------------------------------------------------------
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install ruff==0.6.9
+
+      - name: Run ruff linter
+        run: ruff check .
+
+      - name: Check formatting with ruff format
+        run: ruff format --check .
+
+  # ---------------------------------------------------------------
+  # Types: static type checking with mypy (strict)
+  # ---------------------------------------------------------------
+  types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install mypy==1.11.2
+
+      - name: Run mypy strict type checking
+        run: |
+          mypy main.py jarvis_brain.py actions.py jarvis_memory.py speaker_verifier.py trace_logger.py settings.py --strict
+
+  # ---------------------------------------------------------------
+  # Security: secret scanning + dependency vulnerability audit
+  # ---------------------------------------------------------------
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # gitleaks needs history to scan
+
+      - name: Run Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+
+      - name: Set up Python for pip-audit
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pip-audit
+        run: pip install pip-audit==2.7.3
+
+      - name: Run pip-audit dependency vulnerability scan
+        run: pip-audit -r requirements.txt
+
+  # ---------------------------------------------------------------
+  # Tests: run the offline test suite on Windows (pyautogui,
+  # sounddevice, Vosk require a Windows desktop environment)
+  # ---------------------------------------------------------------
+  test:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "${{ matrix.python }}"
+
+      - name: Cache pip dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}-${{ hashFiles('requirements-dev.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
+      - name: Install runtime dependencies
+        run: pip install -r requirements.txt
+
+      - name: Install development/test dependencies
+        run: pip install -r requirements-dev.txt pytest pytest-cov hypothesis
+
+      - name: Run offline test suite
+        run: pytest test_offline_suite.py -v --tb=short
