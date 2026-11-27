@@ -14,6 +14,8 @@ import threading
 import subprocess
 from typing import Dict, Any, Optional
 
+from trace_logger import count_traces_cached
+
 STATE_FILE = os.path.join(os.path.dirname(__file__), "training_state.json")
 TRACES_FILE = os.path.join(os.path.dirname(__file__), "traces.jsonl")
 DEFAULT_THRESHOLD = 20  # Train every 20 new interactions
@@ -56,13 +58,7 @@ class JarvisAutoTrainer:
             print(f"[AutoTrainer] Error saving state: {e}")
 
     def _count_current_traces(self) -> int:
-        if not os.path.exists(TRACES_FILE):
-            return 0
-        try:
-            with open(TRACES_FILE, "r", encoding="utf-8") as f:
-                return sum(1 for line in f if line.strip())
-        except Exception:
-            return 0
+        return count_traces_cached()
 
     def get_status_summary(self) -> str:
         """Returns a concise spoken status summary for voice queries."""

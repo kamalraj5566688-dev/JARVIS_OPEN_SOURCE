@@ -463,10 +463,11 @@ def sanitize_for_speech(raw_response: str) -> str:
     text = re.sub(r"\s*\n+\s*", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
 
-    # Split into sentences and keep at most 2 sentences for crisp vocal delivery
+    # Split into sentences and keep at most MAX_SPEECH_SENTENCES for crisp vocal delivery
+    MAX_SPEECH_SENTENCES = 2
     sentences = re.split(r"(?<=[.!?])\s+", text)
-    if len(sentences) > 2:
-        text = " ".join(sentences[:2]).strip()
+    if len(sentences) > MAX_SPEECH_SENTENCES:
+        text = " ".join(sentences[:MAX_SPEECH_SENTENCES]).strip()
 
     if not text.endswith((".", "!", "?")):
         text += "."

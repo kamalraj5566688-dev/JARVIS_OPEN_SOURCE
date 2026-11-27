@@ -17,10 +17,11 @@ if os.path.exists(_env_path):
 
 # Configure Hugging Face and Ollama environment paths
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
-if "HF_HOME" not in os.environ and os.path.exists(r"E:\.cache\huggingface"):
-    os.environ["HF_HOME"] = r"E:\.cache\huggingface"
-if "HF_HUB_CACHE" not in os.environ and os.path.exists(r"E:\.cache\huggingface\hub"):
-    os.environ["HF_HUB_CACHE"] = r"E:\.cache\huggingface\hub"
+default_cache = os.path.join(os.path.expanduser("~"), ".cache", "huggingface")
+if "HF_HOME" not in os.environ:
+    os.environ["HF_HOME"] = default_cache
+if "HF_HUB_CACHE" not in os.environ:
+    os.environ["HF_HUB_CACHE"] = os.path.join(default_cache, "hub")
 
 import json
 import queue

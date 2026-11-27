@@ -14,10 +14,11 @@ if os.path.exists(_env_path):
 
 # Suppress Hugging Face symlink warnings on Windows
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
-if "HF_HOME" not in os.environ and os.path.exists(r"E:\.cache\huggingface"):
-    os.environ["HF_HOME"] = r"E:\.cache\huggingface"
-if "HF_HUB_CACHE" not in os.environ and os.path.exists(r"E:\.cache\huggingface\hub"):
-    os.environ["HF_HUB_CACHE"] = r"E:\.cache\huggingface\hub"
+default_cache = os.path.join(os.path.expanduser("~"), ".cache", "huggingface")
+if "HF_HOME" not in os.environ:
+    os.environ["HF_HOME"] = default_cache
+if "HF_HUB_CACHE" not in os.environ:
+    os.environ["HF_HUB_CACHE"] = os.path.join(default_cache, "hub")
 
 
 class SpeechEngine:
@@ -106,12 +107,19 @@ class SpeechEngine:
         return re.sub(r"\bJ\.A\.R\.V\.I\.S\.?", "Jarvis", text).strip()
 
     def speak(self, text: str):
-        """Converts text to speech (identical voice online & offline) and prints response."""
+        """Converts text to speech (identical voice online & offline) and prints response.
+
+        The blocking audio output runs on a background thread so the main wake/VAD
+        loop keeps running while J.A.R.V.I.S. is speaking.
+        """
         print(f"[J.A.R.V.I.S.]: {text}", flush=True)
         spoken_text = self._prepare_spoken_text(text)
         if not spoken_text:
             return
+        threading.Thread(target=self._speak_blocking, args=(spoken_text,), daemon=True).start()
 
+    def _speak_blocking(self, spoken_text: str):
+        """Blocking TTS output, intended to run on a background thread."""
         with self._tts_lock:
             if self.kokoro is not None:
                 try:

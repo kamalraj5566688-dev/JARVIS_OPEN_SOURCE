@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import webbrowser
 import platform
@@ -452,6 +453,11 @@ class DesktopController:
     def take_screenshot(filename: str = "screenshot.png") -> str:
         """Captures a screenshot locally, verifying file creation and image validity."""
         clean_name = os.path.basename(filename.strip()) or "screenshot.png"
+        # Allow only safe filename characters to prevent PowerShell injection via
+        # the interpolated Save path in the screenshot script.
+        clean_name = re.sub(r"[^A-Za-z0-9_.-]", "_", clean_name)
+        if not clean_name or clean_name in (".", ".."):
+            clean_name = "screenshot.png"
         if not clean_name.lower().endswith((".png", ".jpg", ".jpeg")):
             clean_name += ".png"
 

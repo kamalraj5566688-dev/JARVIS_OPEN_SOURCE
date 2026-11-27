@@ -6,6 +6,36 @@ from typing import Dict, Any, Optional, List
 
 TRACES_FILE = os.path.join(os.path.dirname(__file__), "traces.jsonl")
 
+# Module-level trace counter cache so repeated O(n) full-file line counts are
+# avoided on every interaction (the hot path for auto_trainer).
+_trace_count_cache: Optional[int] = None
+_trace_count_path: Optional[str] = None
+
+
+def count_traces_cached(log_path: str = TRACES_FILE) -> int:
+    """Return the number of non-empty lines in the trace log, cached in memory.
+
+    The count is computed once from disk and then incremented in-memory by
+    increment_trace_count() so the hot path is O(1).
+    """
+    global _trace_count_cache, _trace_count_path
+    if _trace_count_cache is None or _trace_count_path != log_path:
+        _trace_count_cache = 0
+        _trace_count_path = log_path
+        if os.path.exists(log_path):
+            try:
+                with open(log_path, "r", encoding="utf-8") as f:
+                    _trace_count_cache = sum(1 for line in f if line.strip())
+            except Exception:
+                _trace_count_cache = 0
+    return _trace_count_cache
+
+
+def increment_trace_count() -> None:
+    """Increment the in-memory trace counter after a successful log write."""
+    global _trace_count_cache
+    _trace_count_cache = (_trace_count_cache or 0) + 1
+
 
 class TraceLogger:
     """
@@ -55,6 +85,8 @@ class TraceLogger:
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
         except Exception as e:
             print(f"[TraceLogger] Failed to write trace ({e})")
+        else:
+            increment_trace_count()
 
         return trace_id
 
