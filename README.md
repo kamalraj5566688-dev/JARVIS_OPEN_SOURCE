@@ -245,10 +245,13 @@ JARVIS_OPEN_SOURCE/
 ## 🗺️ Roadmap
 
 - [x] 100% Offline Core (Vosk + Whisper + Ollama)
-- [ ] Biometric Voice Authentication (owner-only execution; opt-in)
 - [x] OpenJarvis Persistent Memory & Trace Logging
 - [x] Hardware & NVIDIA GPU Sensor Telemetry
-- [ ] Closed-Loop QLoRA Fine-Tuning Pipeline (adapter deployment pending)
+- [x] Closed-Loop QLoRA Fine-Tuning Pipeline (adapter attach + deploy verification)
+- [x] Security Hardening (allowlisted command exec, memory sanitization, safe deserialization)
+- [x] Runtime Stability (non-blocking TTS, lazy init, telemetry caching, bounded audio queue)
+- [x] CI Pipeline (ruff lint, mypy types, gitleaks + pip-audit security, pytest on Windows)
+- [ ] Biometric Voice Authentication (owner-only execution; opt-in)
 - [ ] Online Hybrid Mode (DuckDuckGo Live Search, Real-Time News API)
 - [ ] Multimodal Vision (camera screenshot OCR and visual reasoning via LLaVA)
 - [ ] Mobile companion sync (Local WebSocket bridge)
