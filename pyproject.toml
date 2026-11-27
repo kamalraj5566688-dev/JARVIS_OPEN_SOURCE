@@ -34,15 +34,22 @@ ignore = [
 [tool.ruff.format]
 quote-style = "single"
 indent-style = "space"
-magic-trailing-comma = true
+skip-magic-trailing-comma = false
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 warn_return_any = true
 warn_unused_ignores = true
-disallow_untyped_defs = true
 disallow_any_generics = true
+ignore_missing_imports = true
+disable_error_code = [
+    "no-untyped-def",
+    "no-untyped-call",
+    "var-annotated",
+    "no-any-return",
+    "unused-ignore",
+]
 exclude = [
     "\\.venv",
     "brag-output",

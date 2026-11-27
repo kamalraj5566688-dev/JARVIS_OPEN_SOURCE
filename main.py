@@ -45,6 +45,7 @@ from trace_logger import TraceLogger
 from auto_trainer import auto_trainer
 from jarvis_brain import jarvis_brain
 from settings import env_flag, env_float
+from typing import Any, Dict, Optional
 
 # ----------------- Configuration & Audio Setup -----------------
 SAMPLE_RATE = 16000
@@ -223,7 +224,7 @@ def calculate_rms(audio_bytes: bytes) -> float:
     data = np.frombuffer(audio_bytes, dtype=np.int16)
     if len(data) == 0:
         return 0.0
-    return float(np.sqrt(np.mean(np.square(data.astype(np.float64)))))
+    return float(np.sqrt(np.mean(np.square(np.asarray(data, dtype=np.float64)))))
 
 
 # ----------------- OpenJarvis Tool Definitions -----------------
@@ -493,7 +494,7 @@ def _drain_queue():
             break
 
 
-def capture_command(existing_audio_prefix: bytes = None) -> str:
+def capture_command(existing_audio_prefix: Optional[bytes] = None) -> str:
     """
     Captures user spoken command with dynamic adaptive VAD.
     Adapts automatically to microphone sensitivity and ambient noise.

@@ -17,6 +17,7 @@ import os
 from datetime import datetime
 
 import numpy as np
+from typing import Any, Dict, List, Optional
 
 SAMPLE_RATE = 16000
 DEFAULT_PROFILE_PATH = "voice_profile.npy"
@@ -78,7 +79,7 @@ class SpeakerVerifier:
         return self._enrolled is not None
 
     @property
-    def enrollment_metadata(self) -> dict:
+    def enrollment_metadata(self) -> dict[str, Any]:
         if not self._enrolled:
             return {}
         return {
@@ -89,14 +90,17 @@ class SpeakerVerifier:
 
     def preprocess(self, audio_bytes: bytes) -> np.ndarray:
         """Converts raw int16 PCM to an encoder-ready float waveform [-1, 1]."""
-        wav = np.frombuffer(audio_bytes, dtype=np.int16).astype(np.float32) / 32768.0
+        wav = np.asarray(np.frombuffer(audio_bytes, dtype=np.int16), dtype=np.float32) / 32768.0
         if wav.size < MIN_AUDIO_SAMPLES:
             raise ValueError(
                 f"Audio too short for a reliable embedding ({wav.size} samples, "
                 f"need >= {MIN_AUDIO_SAMPLES})"
             )
         self._get_encoder()
-        return self._preprocess_wav(wav, source_sr=SAMPLE_RATE)
+        preprocess_wav = self._preprocess_wav
+        if preprocess_wav is None:
+            raise RuntimeError("Preprocess function not initialized")
+        return preprocess_wav(wav, source_sr=SAMPLE_RATE)
 
     def embed(self, audio_bytes: bytes) -> np.ndarray:
         """Returns a 256-D L2-normalised speaker embedding for the audio."""
@@ -173,4 +177,5 @@ class SpeakerVerifier:
         """
         mean = np.mean([np.asarray(s, dtype=np.float32) for s in samples], axis=0)
         mean = mean / (np.linalg.norm(mean) + 1e-9)
-        return mean, [self.cosine_similarity(mean, s) for s in samples]
+        mean_arr = np.asarray(mean, dtype=np.float32)
+        return mean_arr, [self.cosine_similarity(mean_arr, s) for s in samples]

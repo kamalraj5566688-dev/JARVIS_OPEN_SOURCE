@@ -39,7 +39,7 @@ class JarvisAutoTrainer:
         if os.path.exists(self.state_path):
             try:
                 with open(self.state_path, "r", encoding="utf-8") as f:
-                    return json.load(f)
+                    return json.load(f)  # type: ignore[return-value]
             except Exception:
                 pass
         return {

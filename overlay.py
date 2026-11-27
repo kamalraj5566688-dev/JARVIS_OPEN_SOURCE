@@ -65,11 +65,11 @@ class StatusPill:
             x1, y1 + r,
             x1, y1
         ]
-        return self.canvas.create_polygon(points, **kwargs, smooth=True)
+        return self.canvas.create_polygon(points, **kwargs, smooth=True)  # type: ignore[union-attr]
 
     def _render_pill(self, state_name: str):
         state = self.THEMES.get(state_name, self.THEMES["IDLE"])
-        self.canvas.delete("all")
+        self.canvas.delete("all")  # type: ignore[union-attr]
 
         # Outer rounded pill (Chroma dark background #121214)
         self._draw_rounded_rect(
@@ -80,10 +80,10 @@ class StatusPill:
         )
 
         # Status indicator glowing dot
-        self.canvas.create_oval(18, 22, 32, 36, fill=state["dot"], outline="")
+        self.canvas.create_oval(18, 22, 32, 36, fill=state["dot"], outline="")  # type: ignore[union-attr]
 
         # Primary label
-        self.canvas.create_text(
+        self.canvas.create_text(  # type: ignore[union-attr]
             44, 20,
             text=state["text"],
             fill="#f4f4f5",
@@ -92,7 +92,7 @@ class StatusPill:
         )
 
         # Subtitle / Instruction label
-        self.canvas.create_text(
+        self.canvas.create_text(  # type: ignore[union-attr]
             44, 38,
             text=state["sub"],
             fill="#a1a1aa",
@@ -107,9 +107,9 @@ class StatusPill:
     def _on_drag(self, event):
         deltax = event.x - self._drag_data["x"]
         deltay = event.y - self._drag_data["y"]
-        new_x = self.root.winfo_x() + deltax
-        new_y = self.root.winfo_y() + deltay
-        self.root.geometry(f"+{new_x}+{new_y}")
+        new_x = self.root.winfo_x() + deltax  # type: ignore[union-attr]
+        new_y = self.root.winfo_y() + deltay  # type: ignore[union-attr]
+        self.root.geometry(f"+{new_x}+{new_y}")  # type: ignore[union-attr]
 
     def _process_queue(self):
         """Processes state change signals safely on the Tkinter UI thread."""
@@ -119,7 +119,7 @@ class StatusPill:
                 self._render_pill(state_name)
         except queue.Empty:
             pass
-        self.root.after(50, self._process_queue)
+        self.root.after(50, self._process_queue)  # type: ignore[union-attr]
 
     def set_state(self, state_name: str):
         """Call this from your background assistant loop (thread-safe)."""

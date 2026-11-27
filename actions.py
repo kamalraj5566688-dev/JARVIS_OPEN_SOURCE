@@ -14,7 +14,7 @@ import psutil
 try:
     import winreg
 except ImportError:
-    winreg = None
+    winreg = None  # type: ignore[assignment]
 
 try:
     import win32api
@@ -90,7 +90,7 @@ class DesktopController:
         cached = _telemetry_cache["data"]
         now = time.time()
         if cached is not None and (now - _telemetry_cache["ts"]) < TELEMETRY_TTL:
-            return cached
+            return str(cached)
 
         try:
             now_str = time.strftime("%I:%M %p")
@@ -143,7 +143,7 @@ class DesktopController:
             return shutil.which(app)
 
         # Standard Windows binary and alias mapping
-        app_candidates: Dict[str, list] = {
+        app_candidates: Dict[str, list[str]] = {
             "vscode": ["code.cmd", "Code.exe", "code"],
             "vs code": ["code.cmd", "Code.exe", "code"],
             "code": ["code.cmd", "Code.exe", "code"],
@@ -186,8 +186,8 @@ class DesktopController:
                         k = winreg.OpenKey(root, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{reg_name}")
                         val, _ = winreg.QueryValueEx(k, "")
                         winreg.CloseKey(k)
-                        if val and os.path.exists(val):
-                            return val
+                        if val and os.path.exists(str(val)):
+                            return str(val)
                     except Exception:
                         pass
 
@@ -445,7 +445,7 @@ class DesktopController:
         cached = _telemetry_cache["data"]
         now = time.time()
         if cached is not None and (now - _telemetry_cache["ts"]) < TELEMETRY_TTL:
-            return cached
+            return str(cached)
 
         try:
             cpu = psutil.cpu_percent(interval=0.2)

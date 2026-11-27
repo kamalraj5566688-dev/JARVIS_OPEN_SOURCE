@@ -34,7 +34,7 @@ _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 MAX_FACT_LEN = 500
 
 
-def _deep_merge(base: dict, override: dict) -> dict:
+def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
     """Recursively merges `override` into `base`, preserving nested default keys."""
     merged = base.copy()
     for key, value in override.items():
@@ -68,7 +68,7 @@ def _sanitize_fact_value(value: Any) -> str:
     lines = [ln for ln in value.splitlines() if not _JSON_LINE_RE.match(ln)]
     value = " ".join(lines)
     value = re.sub(r"\s+", " ", value).strip()
-    return value[:MAX_FACT_LEN]
+    return str(value)[:MAX_FACT_LEN]
 
 
 class JarvisMemory:
@@ -132,7 +132,7 @@ class JarvisMemory:
         return f"Failed to commit '{key}' to permanent memory due to a storage failure, sir."
 
     def get_user_name(self) -> str:
-        return self.data.get("user_profile", {}).get("name", "Sir")
+        return str(self.data.get("user_profile", {}).get("name", "Sir"))
 
     def set_user_name(self, name: str) -> bool:
         if "user_profile" not in self.data:
@@ -142,7 +142,7 @@ class JarvisMemory:
 
     # ---------------- Interaction Logging ----------------
 
-    def record_turn(self, user_text: str, assistant_text: str, tool_used: Optional[str] = None):
+    def record_turn(self, user_text: str, assistant_text: str, tool_used: Optional[str] = None) -> None:
         """Records the latest turn into short-term episodic memory (keeps last 20)."""
         turn = {
             "timestamp": time.time(),

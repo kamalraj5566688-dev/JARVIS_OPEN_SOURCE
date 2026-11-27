@@ -151,7 +151,7 @@ class SpeechEngine:
         
         try:
             # Convert 16-bit PCM audio bytes to float32 NumPy array normalized to [-1, 1]
-            audio_np = np.frombuffer(audio_bytes, dtype=np.int16).astype(np.float32) / 32768.0
+            audio_np = np.asarray(np.frombuffer(audio_bytes, dtype=np.int16), dtype=np.float32) / 32768.0
             segments, _ = self.whisper_model.transcribe(
                 audio_np,
                 beam_size=5,
