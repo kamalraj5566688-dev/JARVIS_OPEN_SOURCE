@@ -45,10 +45,9 @@ def is_network_available(force_refresh: bool = False, timeout: float = 0.8) -> b
     # Check well-known public DNS resolvers on TCP port 53 with short timeout
     for host in ("1.1.1.1", "8.8.8.8"):
         try:
-            sock = socket.create_connection((host, 53), timeout=timeout)
-            sock.close()
-            status = True
-            break
+            with socket.create_connection((host, 53), timeout=timeout) as sock:
+                status = True
+                break
         except (socket.timeout, socket.error, OSError):
             continue
 

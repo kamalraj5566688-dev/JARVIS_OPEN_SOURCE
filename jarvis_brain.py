@@ -603,11 +603,16 @@ class JarvisBrain:
 
         # Persistent Memory Commit
         if "remember" in cmd:
-            clean_rem = re.sub(r"^jarvis[,\s]+", "", cmd).strip()
-            clean_rem = re.sub(r"^(please\s+)?remember\s+(that\s+)?", "", clean_rem).strip()
-            if " is " in clean_rem:
-                parts = clean_rem.split(" is ", 1)
-                key, val = parts[0].strip(), parts[1].strip()
+            # Work on original-case text for data fidelity (names etc.),
+            # case-insensitive for matching the trigger phrases.
+            clean_rem = normalized_command
+            clean_rem = re.sub(r"^jarvis[,\s]+", "", clean_rem, flags=re.IGNORECASE).strip()
+            clean_rem = re.sub(r"^(please\s+)?remember\s+(that\s+)?", "", clean_rem, flags=re.IGNORECASE).strip()
+            # Split case-insensitively on " is " so "my name is Alice" keeps "Alice"
+            m = re.search(r"\b(is)\b", clean_rem, flags=re.IGNORECASE)
+            if m:
+                key = clean_rem[: m.start()].strip()
+                val = clean_rem[m.end() :].strip()
             else:
                 key, val = "note", clean_rem
             if "my name" in key.lower():
@@ -662,7 +667,7 @@ class JarvisBrain:
 
         # Run Safe Terminal Commands
         if cmd.startswith("run command ") or cmd.startswith("execute command ") or cmd.startswith("run terminal "):
-            sub_cmd = re.sub(r"^(run command|execute command|run terminal)\s+", "", normalized_command, flags=re.IGNORECASE).strip()
+            sub_cmd = re.sub(r"^(run command|execute command|run terminal)\s+", "", cmd, flags=re.IGNORECASE).strip()
             if sub_cmd:
                 return DesktopController.run_command(sub_cmd)
 

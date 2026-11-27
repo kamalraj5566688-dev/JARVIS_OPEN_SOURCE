@@ -632,7 +632,7 @@ def main():
         "after", "officer", "arthur", "author", "office",
         "after opening", "after office", "after often",
         "hey after", "hello after", "hey officer", "hello officer",
-        "harbour", "harvest", "carve", "garvis", "garb", "karvis",
+        "harbour", "carve", "garvis", "garb", "karvis",
         # Backward-compatible Jaddu variants
         "jaddu", "jadu", "judo", "jadoo", "hey jaddu", "hello jaddu", "hi jaddu",
         "hello do", "hello due", "hello dew", "hello judo", "hello dude"
