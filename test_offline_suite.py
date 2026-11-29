@@ -13,25 +13,24 @@ Comprehensive verification covering:
 
 import os
 import sys
-import unittest
-import time
 import tempfile
+import time
+import unittest
 from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 # Ensure current directory is in sys.path
 _base_dir = os.path.dirname(os.path.abspath(__file__))
 if _base_dir not in sys.path:
     sys.path.insert(0, _base_dir)
 
-import actions
-from actions import DesktopController, is_network_available
-from jarvis_memory import JarvisMemory, DEFAULT_MEMORY
+from actions import DesktopController
 from jarvis_brain import (
     JarvisBrain,
     normalize_voice_transcript,
     sanitize_for_speech,
 )
+from jarvis_memory import JarvisMemory
 
 
 class TestOfflineCoreCommands(unittest.TestCase):
@@ -41,40 +40,42 @@ class TestOfflineCoreCommands(unittest.TestCase):
         """Date and time command should execute 100% locally."""
         res = DesktopController.get_time_date()
         self.assertIsInstance(res, str)
-        self.assertIn("The time is", res)
-        self.assertIn("sir.", res)
+        self.assertIn('The time is', res)
+        self.assertIn('sir.', res)
 
     def test_system_status(self):
         """Hardware telemetry should report CPU, RAM, and Disk without network access."""
         res = DesktopController.system_status()
         self.assertIsInstance(res, str)
-        self.assertIn("CPU utilization is at", res)
-        self.assertIn("RAM is at", res)
-        self.assertIn("sir.", res)
+        self.assertIn('CPU utilization is at', res)
+        self.assertIn('RAM is at', res)
+        self.assertIn('sir.', res)
 
     def test_system_briefing(self):
         """System briefing provides time, CPU, RAM, and power state locally."""
         res = DesktopController.system_briefing()
         self.assertIsInstance(res, str)
-        self.assertIn("Good day, sir", res)
-        self.assertIn("CPU load is at", res)
-        self.assertIn("RAM utilization is at", res)
+        self.assertIn('Good day, sir', res)
+        self.assertIn('CPU load is at', res)
+        self.assertIn('RAM utilization is at', res)
 
     def test_take_screenshot(self):
         """Screenshots should be captured and verified on disk, returning clear status."""
-        test_filename = f"test_offline_screenshot_{int(time.time())}.png"
-        desktop_dir = os.path.join(os.path.expanduser("~"), "Desktop")
+        test_filename = f'test_offline_screenshot_{int(time.time())}.png'
+        desktop_dir = os.path.join(os.path.expanduser('~'), 'Desktop')
         expected_path = os.path.join(desktop_dir, test_filename)
 
         try:
             res = DesktopController.take_screenshot(test_filename)
             self.assertIsInstance(res, str)
-            if "Screenshot captured" in res:
-                self.assertTrue(os.path.exists(expected_path), "Screenshot file must exist")
-                self.assertGreater(os.path.getsize(expected_path), 0, "Screenshot file must not be empty")
+            if 'Screenshot captured' in res:
+                self.assertTrue(os.path.exists(expected_path), 'Screenshot file must exist')
+                self.assertGreater(
+                    os.path.getsize(expected_path), 0, 'Screenshot file must not be empty'
+                )
             else:
                 # If running in non-interactive/headless CI environment, verify error is explicit
-                self.assertTrue("failed" in res.lower() or "error" in res.lower())
+                self.assertTrue('failed' in res.lower() or 'error' in res.lower())
         finally:
             if os.path.exists(expected_path):
                 try:
@@ -84,56 +85,56 @@ class TestOfflineCoreCommands(unittest.TestCase):
 
     def test_media_control(self):
         """Media controls (mute, volume, playback) should handle actions locally."""
-        res_mute = DesktopController.media_control("mute")
-        self.assertIn("Audio mute toggled", res_mute)
+        res_mute = DesktopController.media_control('mute')
+        self.assertIn('Audio mute toggled', res_mute)
 
-        res_up = DesktopController.media_control("volume up")
-        self.assertIn("Volume increased", res_up)
+        res_up = DesktopController.media_control('volume up')
+        self.assertIn('Volume increased', res_up)
 
-        res_down = DesktopController.media_control("volume down")
-        self.assertIn("Volume lowered", res_down)
+        res_down = DesktopController.media_control('volume down')
+        self.assertIn('Volume lowered', res_down)
 
-        res_pause = DesktopController.media_control("pause")
-        self.assertIn("Media playback toggled", res_pause)
+        res_pause = DesktopController.media_control('pause')
+        self.assertIn('Media playback toggled', res_pause)
 
-        res_next = DesktopController.media_control("next track")
-        self.assertIn("Skipping to the next track", res_next)
+        res_next = DesktopController.media_control('next track')
+        self.assertIn('Skipping to the next track', res_next)
 
-        res_prev = DesktopController.media_control("prev track")
-        self.assertIn("Playing the previous track", res_prev)
+        res_prev = DesktopController.media_control('prev track')
+        self.assertIn('Playing the previous track', res_prev)
 
         # Unrecognized media action must report supported controls
-        res_unk = DesktopController.media_control("explode sound")
-        self.assertIn("not recognized", res_unk)
-        self.assertIn("Supported controls", res_unk)
+        res_unk = DesktopController.media_control('explode sound')
+        self.assertIn('not recognized', res_unk)
+        self.assertIn('Supported controls', res_unk)
 
     def test_window_management(self):
         """Window management handles supported commands and rejects unknown actions clearly."""
-        res_desktop = DesktopController.window_management("desktop")
-        self.assertIn("Showing desktop", res_desktop)
+        res_desktop = DesktopController.window_management('desktop')
+        self.assertIn('Showing desktop', res_desktop)
 
-        res_min = DesktopController.window_management("minimize")
-        self.assertIn("Window minimized", res_min)
+        res_min = DesktopController.window_management('minimize')
+        self.assertIn('Window minimized', res_min)
 
-        res_max = DesktopController.window_management("maximize")
-        self.assertIn("Window maximized", res_max)
+        res_max = DesktopController.window_management('maximize')
+        self.assertIn('Window maximized', res_max)
 
-        res_sw = DesktopController.window_management("switch")
-        self.assertIn("Window context switched", res_sw)
+        res_sw = DesktopController.window_management('switch')
+        self.assertIn('Window context switched', res_sw)
 
-        res_unk = DesktopController.window_management("teleport window")
-        self.assertIn("not recognized", res_unk)
-        self.assertIn("Supported options", res_unk)
+        res_unk = DesktopController.window_management('teleport window')
+        self.assertIn('not recognized', res_unk)
+        self.assertIn('Supported options', res_unk)
 
     def test_learning_status(self):
         """Learning status reads local state and trace logs without internet."""
         res = DesktopController.learning_status()
         self.assertIsInstance(res, str)
         self.assertTrue(
-            "Autonomous learning is active" in res
-            or "evolution cycles" in res
-            or "running an autonomous fine-tuning cycle" in res
-            or "encountered an issue" in res
+            'Autonomous learning is active' in res
+            or 'evolution cycles' in res
+            or 'running an autonomous fine-tuning cycle' in res
+            or 'encountered an issue' in res
         )
 
 
@@ -142,21 +143,21 @@ class TestAppResolutionAndVerification(unittest.TestCase):
 
     def test_resolve_known_system_apps(self):
         """System apps like cmd, powershell, or notepad should resolve to local executables."""
-        notepad_path = DesktopController.resolve_app_path("notepad")
+        notepad_path = DesktopController.resolve_app_path('notepad')
         self.assertIsNotNone(notepad_path)
         self.assertTrue(os.path.exists(notepad_path))
 
-        cmd_path = DesktopController.resolve_app_path("cmd")
+        cmd_path = DesktopController.resolve_app_path('cmd')
         self.assertIsNotNone(cmd_path)
         self.assertTrue(os.path.exists(cmd_path))
 
     def test_nonexistent_app_fails_clearly(self):
         """Nonexistent applications must NOT claim to launch; they must fail clearly."""
-        fake_app = "definitely_nonexistent_software_xyz123"
+        fake_app = 'definitely_nonexistent_software_xyz123'
         res = DesktopController.launch_app(fake_app)
-        self.assertIn("could not locate", res.lower())
+        self.assertIn('could not locate', res.lower())
         self.assertIn(fake_app, res.lower())
-        self.assertNotIn("launching immediately", res.lower())
+        self.assertNotIn('launching immediately', res.lower())
 
 
 class TestCommandExecutionRobustness(unittest.TestCase):
@@ -164,91 +165,93 @@ class TestCommandExecutionRobustness(unittest.TestCase):
 
     def test_run_command_success(self):
         """Safe command with exit code 0 returns actual output."""
-        res = DesktopController.run_command("echo OfflineCommandVerification")
-        self.assertIn("OfflineCommandVerification", res)
+        res = DesktopController.run_command('echo OfflineCommandVerification')
+        self.assertIn('OfflineCommandVerification', res)
 
     def test_run_command_nonzero_exit_code_fails_clearly(self):
         """Commands that exit with a non-zero exit code must be reported as failures, never success."""
         # 'exit 42' in powershell / cmd returns exit code 42
-        res = DesktopController.run_command("cmd /c exit 42")
-        self.assertIn("failed", res.lower())
-        self.assertIn("42", res)
-        self.assertNotIn("zero exit errors", res.lower())
+        res = DesktopController.run_command('cmd /c exit 42')
+        self.assertIn('failed', res.lower())
+        self.assertIn('42', res)
+        self.assertNotIn('zero exit errors', res.lower())
 
     def test_run_command_timeout(self):
         """Commands that hang or take too long are cleanly terminated with timeout status."""
         # Sleep for 10 seconds, but run_command timeout is 6 seconds
         res = DesktopController.run_command('powershell -Command "Start-Sleep -Seconds 10"')
-        self.assertIn("timed out", res.lower())
+        self.assertIn('timed out', res.lower())
 
     def test_run_command_security_restriction(self):
         """Destructive or dangerous commands are rejected by safety protocols."""
-        res = DesktopController.run_command("rmdir /s /q test_dir")
-        self.assertIn("Security alert", res)
-        self.assertIn("restricted by safety protocols", res)
+        res = DesktopController.run_command('rmdir /s /q test_dir')
+        self.assertIn('Security alert', res)
+        self.assertIn('restricted by safety protocols', res)
 
 
 class TestNetworkDependentCommandsOffline(unittest.TestCase):
     """Verifies that online commands fail clearly and explain what is needed when offline."""
 
-    @patch("actions.is_network_available", return_value=False)
+    @patch('actions.is_network_available', return_value=False)
     def test_search_web_offline(self, mock_net):
         """Search web when offline must fail clearly without opening broken browser tabs."""
-        res = DesktopController.search_web("quantum computing")
-        self.assertIn("requires an active internet connection", res)
-        self.assertIn("offline", res.lower())
+        res = DesktopController.search_web('quantum computing')
+        self.assertIn('requires an active internet connection', res)
+        self.assertIn('offline', res.lower())
 
-    @patch("actions.is_network_available", return_value=False)
+    @patch('actions.is_network_available', return_value=False)
     def test_play_youtube_offline(self, mock_net):
         """YouTube playback when offline must explain that network access is required."""
-        res = DesktopController.play_youtube("Iron Man theme")
-        self.assertIn("requires an active internet connection", res)
-        self.assertIn("offline", res.lower())
+        res = DesktopController.play_youtube('Iron Man theme')
+        self.assertIn('requires an active internet connection', res)
+        self.assertIn('offline', res.lower())
 
-    @patch("actions.is_network_available", return_value=False)
+    @patch('actions.is_network_available', return_value=False)
     def test_get_weather_offline(self, mock_net):
         """Weather queries when offline must explain that network access is required."""
-        res = DesktopController.get_weather("New York")
-        self.assertIn("active internet connection", res.lower())
-        self.assertIn("offline", res.lower())
+        res = DesktopController.get_weather('New York')
+        self.assertIn('active internet connection', res.lower())
+        self.assertIn('offline', res.lower())
 
-    @patch("actions.is_network_available", return_value=False)
+    @patch('actions.is_network_available', return_value=False)
     def test_open_site_remote_offline(self, mock_net):
         """Remote websites when offline must not pretend to succeed."""
-        res = DesktopController.open_site("youtube")
-        self.assertIn("requires an active internet connection", res)
+        res = DesktopController.open_site('youtube')
+        self.assertIn('requires an active internet connection', res)
 
-    @patch("actions.is_network_available", return_value=False)
+    @patch('actions.is_network_available', return_value=False)
     def test_open_site_local_offline(self, mock_net):
         """Local file or localhost addresses must still be permitted offline."""
-        with patch("webbrowser.open") as mock_open:
-            res = DesktopController.open_site("http://localhost:8000")
-            self.assertIn("Navigating to local address", res)
+        with patch('webbrowser.open') as mock_open:
+            res = DesktopController.open_site('http://localhost:8000')
+            self.assertIn('Navigating to local address', res)
             mock_open.assert_called_once()
 
-    @patch("actions.is_network_available", return_value=False)
+    @patch('actions.is_network_available', return_value=False)
     def test_run_macro_coding_offline(self, mock_net):
         """Coding macro offline opens local tools (VS Code, Terminal) and notes GitHub was omitted."""
-        with patch.object(DesktopController, "launch_app", return_value="Launching Terminal immediately, sir."):
-            res = DesktopController.run_macro("coding")
-            self.assertIn("Coding protocol initiated", res)
-            self.assertIn("offline", res.lower())
-            self.assertIn("GitHub was omitted", res)
+        with patch.object(
+            DesktopController, 'launch_app', return_value='Launching Terminal immediately, sir.'
+        ):
+            res = DesktopController.run_macro('coding')
+            self.assertIn('Coding protocol initiated', res)
+            self.assertIn('offline', res.lower())
+            self.assertIn('GitHub was omitted', res)
 
-    @patch("actions.is_network_available", return_value=False)
+    @patch('actions.is_network_available', return_value=False)
     def test_run_macro_chill_offline(self, mock_net):
         """Break mode offline balances volume and notes online streaming is unavailable."""
-        res = DesktopController.run_macro("chill")
-        self.assertIn("Break mode engaged", res)
-        self.assertIn("sound level balanced", res.lower())
-        self.assertIn("offline", res.lower())
+        res = DesktopController.run_macro('chill')
+        self.assertIn('Break mode engaged', res)
+        self.assertIn('sound level balanced', res.lower())
+        self.assertIn('offline', res.lower())
 
 
 class TestMemoryPersistenceAndVerification(unittest.TestCase):
     """Verifies that persistent memory commits data atomically and verifies write."""
 
     def setUp(self):
-        self.test_memory_path = os.path.join(_base_dir, "test_temp_memory.json")
+        self.test_memory_path = os.path.join(_base_dir, 'test_temp_memory.json')
         if os.path.exists(self.test_memory_path):
             os.remove(self.test_memory_path)
         self.memory = JarvisMemory(memory_path=self.test_memory_path)
@@ -259,33 +262,33 @@ class TestMemoryPersistenceAndVerification(unittest.TestCase):
                 os.remove(self.test_memory_path)
             except Exception:
                 pass
-        if os.path.exists(f"{self.test_memory_path}.tmp"):
+        if os.path.exists(f'{self.test_memory_path}.tmp'):
             try:
-                os.remove(f"{self.test_memory_path}.tmp")
+                os.remove(f'{self.test_memory_path}.tmp')
             except Exception:
                 pass
 
     def test_set_and_verify_fact(self):
         """Facts committed must be verified and persisted across instances."""
-        res = self.memory.set_fact("preferred_ide", "VS Code Insiders")
-        self.assertIn("committed", res.lower())
-        self.assertIn("preferred_ide", res)
+        res = self.memory.set_fact('preferred_ide', 'VS Code Insiders')
+        self.assertIn('committed', res.lower())
+        self.assertIn('preferred_ide', res)
 
         # Reload from fresh instance to verify disk persistence
         fresh_memory = JarvisMemory(memory_path=self.test_memory_path)
-        self.assertEqual(fresh_memory.get_fact("preferred_ide"), "VS Code Insiders")
+        self.assertEqual(fresh_memory.get_fact('preferred_ide'), 'VS Code Insiders')
 
     def test_empty_fact_key_rejected(self):
         """Empty keys must be rejected with diagnostic explanation."""
-        res = self.memory.set_fact("", "value")
-        self.assertIn("cannot be empty", res.lower())
+        res = self.memory.set_fact('', 'value')
+        self.assertIn('cannot be empty', res.lower())
 
     def test_storage_failure_fails_clearly(self):
         """If saving to disk fails, set_fact must report failure and not pretend to succeed."""
-        with patch.object(self.memory, "save", return_value=False):
-            res = self.memory.set_fact("test_key", "test_val")
-            self.assertIn("failed", res.lower())
-            self.assertIn("storage failure", res.lower())
+        with patch.object(self.memory, 'save', return_value=False):
+            res = self.memory.set_fact('test_key', 'test_val')
+            self.assertIn('failed', res.lower())
+            self.assertIn('storage failure', res.lower())
 
 
 class TestJarvisBrainFastHeuristicFallback(unittest.TestCase):
@@ -295,79 +298,85 @@ class TestJarvisBrainFastHeuristicFallback(unittest.TestCase):
         self.brain = JarvisBrain()
 
     def test_fallback_time_date(self):
-        res = self.brain.fast_heuristic_fallback("what time is it")
+        res = self.brain.fast_heuristic_fallback('what time is it')
         self.assertIsNotNone(res)
-        self.assertIn("The time is", res)
+        self.assertIn('The time is', res)
 
     def test_fallback_system_telemetry(self):
-        res = self.brain.fast_heuristic_fallback("give me system briefing")
+        res = self.brain.fast_heuristic_fallback('give me system briefing')
         self.assertIsNotNone(res)
-        self.assertIn("CPU load is at", res)
+        self.assertIn('CPU load is at', res)
 
     def test_fallback_window_controls(self):
-        res_min = self.brain.fast_heuristic_fallback("minimize window")
-        self.assertIn("Window minimized", res_min)
+        res_min = self.brain.fast_heuristic_fallback('minimize window')
+        self.assertIn('Window minimized', res_min)
 
-        res_close = self.brain.fast_heuristic_fallback("close window")
-        self.assertIn("Active window closed", res_close)
+        res_close = self.brain.fast_heuristic_fallback('close window')
+        self.assertIn('Active window closed', res_close)
 
-        res_max = self.brain.fast_heuristic_fallback("maximize window")
-        self.assertIn("Window maximized", res_max)
+        res_max = self.brain.fast_heuristic_fallback('maximize window')
+        self.assertIn('Window maximized', res_max)
 
-        res_sw = self.brain.fast_heuristic_fallback("switch window")
-        self.assertIn("Window context switched", res_sw)
+        res_sw = self.brain.fast_heuristic_fallback('switch window')
+        self.assertIn('Window context switched', res_sw)
 
     def test_fallback_media_controls(self):
-        res = self.brain.fast_heuristic_fallback("mute audio")
-        self.assertIn("Audio mute toggled", res)
+        res = self.brain.fast_heuristic_fallback('mute audio')
+        self.assertIn('Audio mute toggled', res)
 
-        res_up = self.brain.fast_heuristic_fallback("volume up")
-        self.assertIn("Volume increased", res_up)
+        res_up = self.brain.fast_heuristic_fallback('volume up')
+        self.assertIn('Volume increased', res_up)
 
     def test_fallback_remember_fact(self):
-        res = self.brain.fast_heuristic_fallback("remember that my workspace is in E drive")
+        res = self.brain.fast_heuristic_fallback('remember that my workspace is in E drive')
         self.assertIsNotNone(res)
-        self.assertIn("committed", res.lower())
+        self.assertIn('committed', res.lower())
 
     def test_fallback_learning_status(self):
-        res = self.brain.fast_heuristic_fallback("what is your learning status")
+        res = self.brain.fast_heuristic_fallback('what is your learning status')
         self.assertIsNotNone(res)
-        self.assertTrue("Autonomous learning" in res or "evolution cycles" in res or "encountered an issue" in res)
+        self.assertTrue(
+            'Autonomous learning' in res
+            or 'evolution cycles' in res
+            or 'encountered an issue' in res
+        )
 
     def test_fallback_safe_terminal_command(self):
-        res = self.brain.fast_heuristic_fallback("run command echo OfflineBrainTest")
+        res = self.brain.fast_heuristic_fallback('run command echo OfflineBrainTest')
         self.assertIsNotNone(res)
-        self.assertIn("OfflineBrainTest", res)
+        self.assertIn('OfflineBrainTest', res)
 
-    @patch("ollama.Client")
+    @patch('ollama.Client')
     def test_process_query_recovers_when_ollama_offline(self, mock_client_cls):
         """When Ollama throws connection error, process_query recovers via fast heuristic fallback."""
         mock_client = MagicMock()
-        mock_client.chat.side_effect = ConnectionError("Could not connect to Ollama daemon on localhost:11434")
+        mock_client.chat.side_effect = ConnectionError(
+            'Could not connect to Ollama daemon on localhost:11434'
+        )
         mock_client_cls.return_value = mock_client
 
-        response = self.brain.process_query("what is the current time")
+        response = self.brain.process_query('what is the current time')
         self.assertIsInstance(response, str)
-        self.assertIn("The time is", response)
-        self.assertNotIn("Please ensure Ollama is active", response)
+        self.assertIn('The time is', response)
+        self.assertNotIn('Please ensure Ollama is active', response)
 
 
 class TestVoiceTextSanitization(unittest.TestCase):
     """Verifies transcript normalization and clean vocal sanitization for TTS."""
 
     def test_normalize_voice_transcript(self):
-        raw = "Hey Jarvis, please can you open vs cold"
+        raw = 'Hey Jarvis, please can you open vs cold'
         cleaned = normalize_voice_transcript(raw)
-        self.assertEqual(cleaned, "open vscode")
+        self.assertEqual(cleaned, 'open vscode')
 
     def test_sanitize_for_speech_strips_markdown_and_emojis(self):
         raw = "```json\n{'tool': 'test'}\n``` **Sir**, CPU is at *24%*! 🚀 [View details](http://test)"
         sanitized = sanitize_for_speech(raw)
-        self.assertNotIn("*", sanitized)
-        self.assertNotIn("`", sanitized)
-        self.assertNotIn("🚀", sanitized)
-        self.assertNotIn("http://", sanitized)
-        self.assertTrue(sanitized.endswith("."))
+        self.assertNotIn('*', sanitized)
+        self.assertNotIn('`', sanitized)
+        self.assertNotIn('🚀', sanitized)
+        self.assertNotIn('http://', sanitized)
+        self.assertTrue(sanitized.endswith('.'))
 
 
 class TestAdapterDeployment(unittest.TestCase):
@@ -375,27 +384,31 @@ class TestAdapterDeployment(unittest.TestCase):
 
     def test_adapter_directive_inserted_after_from(self):
         from train_jarvis import build_modelfile_with_adapter
-        base = "FROM qwen2.5:1.5b\nPARAMETER temperature 0.2\n"
-        out = build_modelfile_with_adapter(base, "./jarvis_lora_adapter")
+
+        base = 'FROM qwen2.5:1.5b\nPARAMETER temperature 0.2\n'
+        out = build_modelfile_with_adapter(base, './jarvis_lora_adapter')
         lines = [l.strip() for l in out.splitlines() if l.strip()]
-        self.assertEqual(lines[0], "FROM qwen2.5:1.5b")
-        self.assertTrue(lines[1].startswith("ADAPTER "))
-        self.assertIn("jarvis_lora_adapter", lines[1])
+        self.assertEqual(lines[0], 'FROM qwen2.5:1.5b')
+        self.assertTrue(lines[1].startswith('ADAPTER '))
+        self.assertIn('jarvis_lora_adapter', lines[1])
 
     def test_adapter_path_is_absolute(self):
         from train_jarvis import build_modelfile_with_adapter
-        out = build_modelfile_with_adapter("FROM qwen2.5:1.5b\n", "./jarvis_lora_adapter")
-        adapter_line = [l for l in out.splitlines() if l.strip().startswith("ADAPTER ")][0]
-        self.assertTrue(Path(adapter_line.split(" ", 1)[1]).is_absolute())
+
+        out = build_modelfile_with_adapter('FROM qwen2.5:1.5b\n', './jarvis_lora_adapter')
+        adapter_line = [l for l in out.splitlines() if l.strip().startswith('ADAPTER ')][0]
+        self.assertTrue(Path(adapter_line.split(' ', 1)[1]).is_absolute())
 
     def test_missing_from_is_rejected(self):
         from train_jarvis import build_modelfile_with_adapter
+
         with self.assertRaises(ValueError):
-            build_modelfile_with_adapter("PARAMETER temperature 0.2\n", "./jarvis_lora_adapter")
+            build_modelfile_with_adapter('PARAMETER temperature 0.2\n', './jarvis_lora_adapter')
 
     def test_deploy_refuses_when_adapter_missing(self):
         from train_jarvis import deploy_to_ollama
-        missing = os.path.join(tempfile.gettempdir(), "jarvis_missing_adapter_dir_xyz")
+
+        missing = os.path.join(tempfile.gettempdir(), 'jarvis_missing_adapter_dir_xyz')
         self.assertFalse(deploy_to_ollama(adapter_dir=missing))
 
 
@@ -404,21 +417,26 @@ class TestSettingsFlags(unittest.TestCase):
 
     def test_flag_aliases(self):
         from settings import env_flag
-        with patch.dict(os.environ, {"JARVIS_VOICE_AUTH": "1"}, clear=False):
-            self.assertTrue(env_flag("JARVIS_REQUIRE_VOICE_AUTH", "JARVIS_VOICE_AUTH"))
-        with patch.dict(os.environ, {"JARVIS_REQUIRE_VOICE_AUTH": "0", "JARVIS_VOICE_AUTH": "1"}, clear=False):
-            self.assertFalse(env_flag("JARVIS_REQUIRE_VOICE_AUTH", "JARVIS_VOICE_AUTH"))
+
+        with patch.dict(os.environ, {'JARVIS_VOICE_AUTH': '1'}, clear=False):
+            self.assertTrue(env_flag('JARVIS_REQUIRE_VOICE_AUTH', 'JARVIS_VOICE_AUTH'))
+        with patch.dict(
+            os.environ, {'JARVIS_REQUIRE_VOICE_AUTH': '0', 'JARVIS_VOICE_AUTH': '1'}, clear=False
+        ):
+            self.assertFalse(env_flag('JARVIS_REQUIRE_VOICE_AUTH', 'JARVIS_VOICE_AUTH'))
 
     def test_flag_default(self):
         from settings import env_flag
+
         with patch.dict(os.environ, {}, clear=True):
-            self.assertFalse(env_flag("JARVIS_UNSET_FLAG"))
-            self.assertTrue(env_flag("JARVIS_UNSET_FLAG", default="1"))
+            self.assertFalse(env_flag('JARVIS_UNSET_FLAG'))
+            self.assertTrue(env_flag('JARVIS_UNSET_FLAG', default='1'))
 
     def test_env_float_falls_back(self):
         from settings import env_float
-        with patch.dict(os.environ, {"JARVIS_VERIFY_THRESHOLD": "not-a-number"}, clear=False):
-            self.assertEqual(env_float("JARVIS_VERIFY_THRESHOLD", 0.62), 0.62)
+
+        with patch.dict(os.environ, {'JARVIS_VERIFY_THRESHOLD': 'not-a-number'}, clear=False):
+            self.assertEqual(env_float('JARVIS_VERIFY_THRESHOLD', 0.62), 0.62)
 
 
 class TestFemaleVoiceTTS(unittest.TestCase):
@@ -426,19 +444,28 @@ class TestFemaleVoiceTTS(unittest.TestCase):
 
     def test_prepare_spoken_text_normalizes_jarvis(self):
         from audio_io import SpeechEngine
-        self.assertEqual(SpeechEngine._prepare_spoken_text("J.A.R.V.I.S. is ready."), "Jarvis is ready.")
+
+        self.assertEqual(
+            SpeechEngine._prepare_spoken_text('J.A.R.V.I.S. is ready.'), 'Jarvis is ready.'
+        )
 
     def test_kokoro_synthesizes_female_audio_offline(self):
         """Kokoro ONNX model synthesizes non-empty audio using a female voice without network."""
         from audio_io import SpeechEngine
-        with patch("audio_io.sd.play") as mock_play, patch("audio_io.sd.wait") as mock_wait:
+
+        with patch('audio_io.sd.play') as mock_play, patch('audio_io.sd.wait') as mock_wait:
             engine = SpeechEngine()
-            self.assertIsNotNone(engine.kokoro, "Kokoro ONNX engine should initialize from local models/")
-            self.assertTrue(engine.tts_voice.startswith(("bf_", "af_")), f"Expected female voice, got {engine.tts_voice}")
-            engine.speak("At your service, sir. J.A.R.V.I.S. systems are online.")
+            self.assertIsNotNone(
+                engine.kokoro, 'Kokoro ONNX engine should initialize from local models/'
+            )
+            self.assertTrue(
+                engine.tts_voice.startswith(('bf_', 'af_')),
+                f'Expected female voice, got {engine.tts_voice}',
+            )
+            engine.speak('At your service, sir. J.A.R.V.I.S. systems are online.')
             mock_play.assert_called_once()
             samples = mock_play.call_args[0][0]
-            sample_rate = mock_play.call_args[1]["samplerate"]
+            sample_rate = mock_play.call_args[1]['samplerate']
             self.assertGreater(len(samples), 1000)
             self.assertEqual(sample_rate, 24000)
             mock_wait.assert_called_once()
@@ -446,21 +473,24 @@ class TestFemaleVoiceTTS(unittest.TestCase):
     def test_sapi5_fallback_prefers_female_voice(self):
         """When Kokoro models are absent, SAPI5 fallback must select a female voice over male voices."""
         import audio_io
+
         male_voice = MagicMock()
-        male_voice.name = "Microsoft George - English (United Kingdom)"
-        male_voice.id = "voice_george"
+        male_voice.name = 'Microsoft George - English (United Kingdom)'
+        male_voice.id = 'voice_george'
         female_voice = MagicMock()
-        female_voice.name = "Microsoft Zira Desktop - English (United States)"
-        female_voice.id = "voice_zira"
+        female_voice.name = 'Microsoft Zira Desktop - English (United States)'
+        female_voice.id = 'voice_zira'
         mock_tts = MagicMock()
         mock_tts.getProperty.return_value = [male_voice, female_voice]
 
-        with patch.dict(os.environ, {"JARVIS_KOKORO_MODEL": "nonexistent_kokoro.onnx"}, clear=False), \
-             patch("audio_io.pyttsx3.init", return_value=mock_tts), \
-             patch("faster_whisper.WhisperModel", side_effect=RuntimeError("skip stt in unit test")):
+        with (
+            patch.dict(os.environ, {'JARVIS_KOKORO_MODEL': 'nonexistent_kokoro.onnx'}, clear=False),
+            patch('audio_io.pyttsx3.init', return_value=mock_tts),
+            patch('faster_whisper.WhisperModel', side_effect=RuntimeError('skip stt in unit test')),
+        ):
             audio_io.SpeechEngine()
-            mock_tts.setProperty.assert_any_call("voice", "voice_zira")
+            mock_tts.setProperty.assert_any_call('voice', 'voice_zira')
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     unittest.main(verbosity=2)

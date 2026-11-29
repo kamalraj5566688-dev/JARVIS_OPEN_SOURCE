@@ -10,10 +10,10 @@ JARVIS_VOICE_AUTH vs JARVIS_REQUIRE_VOICE_AUTH).
 
 import os
 
-TRUTHY = {"1", "true", "yes", "on"}
+TRUTHY = {'1', 'true', 'yes', 'on'}
 
 
-def env_flag(*names: str, default: str = "0") -> bool:
+def env_flag(*names: str, default: str = '0') -> bool:
     """Return the truthiness of the first present variable, else the default.
 
     Accepts several aliases so legacy and current names can coexist during a

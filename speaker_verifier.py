@@ -15,12 +15,12 @@ Usage:
 import json
 import os
 from datetime import datetime
+from typing import Any
 
 import numpy as np
-from typing import Any, Dict, List, Optional
 
 SAMPLE_RATE = 16000
-DEFAULT_PROFILE_PATH = "voice_profile.npy"
+DEFAULT_PROFILE_PATH = 'voice_profile.npy'
 DEFAULT_THRESHOLD = 0.62
 EMBEDDING_SIZE = 256
 MIN_AUDIO_SAMPLES = SAMPLE_RATE * 2 // 5  # ~0.4s minimum for a stable embedding
@@ -46,11 +46,11 @@ class SpeakerVerifier:
             from resemblyzer.voice_encoder import VoiceEncoder
 
             self._preprocess_wav = preprocess_wav
-            self._encoder = VoiceEncoder(device="cpu", verbose=False)
+            self._encoder = VoiceEncoder(device='cpu', verbose=False)
         return self._encoder
 
     def _meta_path(self) -> str:
-        return self.profile_path + ".meta.json"
+        return self.profile_path + '.meta.json'
 
     def _load_profile(self):
         """Reads the enrolled voice profile from disk. Returns dict or None.
@@ -63,14 +63,15 @@ class SpeakerVerifier:
             data = np.load(self.profile_path, allow_pickle=False)
             arr = np.asarray(data, dtype=np.float32).reshape(-1)
             if arr.shape == (EMBEDDING_SIZE,):
-                return {"embedding": arr}
+                return {'embedding': arr}
             return None
         except Exception as e:
             print(
-                f"[SpeakerVerifier] Failed to load voice profile ({e}); "
-                "pickle-based profiles are no longer supported. Re-enroll."
+                f'[SpeakerVerifier] Failed to load voice profile ({e}); '
+                'pickle-based profiles are no longer supported. Re-enroll.'
             )
             return None
+
     # ------------------------------------------------------------------ #
     # Public API
     # ------------------------------------------------------------------ #
@@ -83,23 +84,23 @@ class SpeakerVerifier:
         if not self._enrolled:
             return {}
         return {
-            "created_at": self._enrolled.get("created_at", "unknown"),
-            "n_samples": self._enrolled.get("n_samples", 1),
-            "threshold": self._enrolled.get("threshold", self.threshold),
+            'created_at': self._enrolled.get('created_at', 'unknown'),
+            'n_samples': self._enrolled.get('n_samples', 1),
+            'threshold': self._enrolled.get('threshold', self.threshold),
         }
 
     def preprocess(self, audio_bytes: bytes) -> np.ndarray:
         """Converts raw int16 PCM to an encoder-ready float waveform [-1, 1]."""
         wav = np.asarray(np.frombuffer(audio_bytes, dtype=np.int16), dtype=np.float32) / 32768.0
-        if wav.size < MIN_AUDIO_SAMPLES:
+        if len(wav) < MIN_AUDIO_SAMPLES:
             raise ValueError(
-                f"Audio too short for a reliable embedding ({wav.size} samples, "
-                f"need >= {MIN_AUDIO_SAMPLES})"
+                f'Audio too short for a reliable embedding ({len(wav)} samples, '
+                f'need >= {MIN_AUDIO_SAMPLES})'
             )
         self._get_encoder()
         preprocess_wav = self._preprocess_wav
         if preprocess_wav is None:
-            raise RuntimeError("Preprocess function not initialized")
+            raise RuntimeError('Preprocess function not initialized')
         return preprocess_wav(wav, source_sr=SAMPLE_RATE)
 
     def embed(self, audio_bytes: bytes) -> np.ndarray:
@@ -121,7 +122,7 @@ class SpeakerVerifier:
         if not self.profile_exists:
             return 0.0
         emb = self.embed(audio_bytes)
-        enrolled = np.asarray(self._enrolled["embedding"], dtype=np.float32)
+        enrolled = np.asarray(self._enrolled['embedding'], dtype=np.float32)
         return self.cosine_similarity(emb, enrolled)
 
     def verify(self, audio_bytes: bytes):
@@ -131,15 +132,15 @@ class SpeakerVerifier:
         Returns (bool is_owner, float similarity).
         """
         if not self.profile_exists:
-            print("[SpeakerVerifier] No enrolled voice profile present.")
+            print('[SpeakerVerifier] No enrolled voice profile present.')
             return False, 0.0
         try:
             sim = self.score(audio_bytes)
         except ValueError as e:
-            print(f"[SpeakerVerifier] {e}")
+            print(f'[SpeakerVerifier] {e}')
             return False, 0.0
         except Exception as e:
-            print(f"[SpeakerVerifier] Verification error: {e}")
+            print(f'[SpeakerVerifier] Verification error: {e}')
             return False, 0.0
         return sim >= self.threshold, sim
 
@@ -155,20 +156,20 @@ class SpeakerVerifier:
         """
         emb = np.asarray(embedding, dtype=np.float32).reshape(-1)
         if emb.shape != (EMBEDDING_SIZE,):
-            raise ValueError(f"Embedding must be {EMBEDDING_SIZE}-D, got {emb.shape}")
+            raise ValueError(f'Embedding must be {EMBEDDING_SIZE}-D, got {emb.shape}')
         np.save(self.profile_path, emb)
         record = {
-            "created_at": datetime.now().isoformat(timespec="seconds"),
-            "n_samples": int(n_samples),
-            "threshold": float(threshold or self.threshold),
+            'created_at': datetime.now().isoformat(timespec='seconds'),
+            'n_samples': int(n_samples),
+            'threshold': float(threshold or self.threshold),
         }
         if extra:
             record.update(extra)
         meta_path = self._meta_path()
-        with open(meta_path, "w", encoding="utf-8") as f:
+        with open(meta_path, 'w', encoding='utf-8') as f:
             json.dump(record, f, indent=2, ensure_ascii=False)
-        self._enrolled = {**record, "embedding": emb}
-        print(f"[SpeakerVerifier] Voice profile saved to {self.profile_path}")
+        self._enrolled = {**record, 'embedding': emb}
+        print(f'[SpeakerVerifier] Voice profile saved to {self.profile_path}')
 
     def self_test(self, samples):
         """

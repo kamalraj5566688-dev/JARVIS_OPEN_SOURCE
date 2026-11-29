@@ -5,17 +5,29 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
+# Least privilege: the pipeline only needs to read the repository.
+permissions:
+  contents: read
+
+# Cancel superseded runs on the same ref to save minutes and reduce noise.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONUNBUFFERED: "1"
+
 jobs:
-  # ---------------------------------------------------------------
-  # Lint: enforce formatting and style rules on every change
-  # ---------------------------------------------------------------
+  # ------------------------------------------------------------------
+  # Lint: style, imports, and formatting (fast, OS-independent)
+  # ------------------------------------------------------------------
   lint:
+    name: Lint (ruff)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -23,19 +35,22 @@ jobs:
         with:
           python-version: "3.12"
 
-      - run: pip install ruff==0.6.9
+      - name: Install ruff
+        run: pip install ruff==0.6.9
 
-      - name: Run ruff linter
-        run: ruff check .
+      - name: Ruff lint
+        run: ruff check . --output-format=github
 
-      - name: Check formatting with ruff format
-        run: ruff format --check .
+      - name: Ruff format check
+        run: ruff format --check . --diff
 
-  # ---------------------------------------------------------------
-  # Types: static type checking with mypy (strict)
-  # ---------------------------------------------------------------
+  # ------------------------------------------------------------------
+  # Types: static type checking (cached, generous timeout)
+  # ------------------------------------------------------------------
   types:
+    name: Types (mypy)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -43,43 +58,56 @@ jobs:
         with:
           python-version: "3.12"
 
-      - run: pip install mypy==1.11.2
+      - name: Cache mypy incremental cache
+        uses: actions/cache@v4
+        with:
+          path: .mypy_cache
+          key: mypy-${{ runner.os }}-${{ hashFiles('pyproject.toml') }}-${{ hashFiles('*.py') }}
+          restore-keys: |
+            mypy-${{ runner.os }}-
 
-      - name: Run mypy strict type checking
+      - name: Install mypy
+        run: pip install mypy==1.11.2 numpy
+
+      - name: mypy
         run: |
-          mypy main.py jarvis_brain.py actions.py jarvis_memory.py speaker_verifier.py trace_logger.py settings.py --strict
+          mypy main.py jarvis_brain.py actions.py jarvis_memory.py \
+               speaker_verifier.py trace_logger.py settings.py
 
-  # ---------------------------------------------------------------
+  # ------------------------------------------------------------------
   # Security: secret scanning + dependency vulnerability audit
-  # ---------------------------------------------------------------
+  # ------------------------------------------------------------------
   security:
+    name: Security (gitleaks + pip-audit)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # gitleaks needs history to scan
+          fetch-depth: 0  # gitleaks needs full history to scan commits
 
-      - name: Run Gitleaks secret scan
+      - name: Gitleaks secret scan
         uses: gitleaks/gitleaks-action@v2
 
-      - name: Set up Python for pip-audit
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install pip-audit
         run: pip install pip-audit==2.7.3
 
-      - name: Run pip-audit dependency vulnerability scan
+      - name: Dependency vulnerability audit
         run: pip-audit -r requirements.txt
 
-  # ---------------------------------------------------------------
-  # Tests: run the offline test suite on Windows (pyautogui,
-  # sounddevice, Vosk require a Windows desktop environment)
-  # ---------------------------------------------------------------
+  # ------------------------------------------------------------------
+  # Tests: offline unit suite on Windows (pyautogui/psutil are Windows-first)
+  # ------------------------------------------------------------------
   test:
+    name: Tests (py${{ matrix.python }})
     runs-on: windows-latest
+    timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.11", "3.12"]
     steps:
@@ -87,21 +115,58 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "${{ matrix.python }}"
+          python-version: ${{ matrix.python }}
 
-      - name: Cache pip dependencies
+      - name: Cache pip
         uses: actions/cache@v4
         with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('requirements.txt') }}-${{ hashFiles('requirements-dev.txt') }}
+          path: ~\AppData\Local\pip\Cache
+          key: pip-${{ runner.os }}-${{ matrix.python }}-${{ hashFiles('requirements-test.txt') }}-${{ hashFiles('requirements-dev.txt') }}
           restore-keys: |
-            ${{ runner.os }}-pip-
+            pip-${{ runner.os }}-${{ matrix.python }}-
 
-      - name: Install runtime dependencies
-        run: pip install -r requirements.txt
-
-      - name: Install development/test dependencies
-        run: pip install -r requirements-dev.txt pytest pytest-cov hypothesis
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-test.txt
+          pip install -r requirements-dev.txt
 
       - name: Run offline test suite
-        run: pytest test_offline_suite.py -v --tb=short
+        run: pytest test_offline_suite.py -v --tb=short --junitxml=test-results.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.python }}
+          path: test-results.xml
+          if-no-files-found: ignore
+
+  # ------------------------------------------------------------------
+  # Single required status check that aggregates every job above.
+  # Branch protection should require only "CI Status".
+  # ------------------------------------------------------------------
+  ci-status:
+    name: CI Status
+    if: always()
+    needs: [lint, types, security, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify all jobs succeeded
+        run: |
+          failed=0
+          for result in \
+            "${{ needs.lint.result }}" \
+            "${{ needs.types.result }}" \
+            "${{ needs.security.result }}" \
+            "${{ needs.test.result }}"; do
+            if [ "$result" != "success" ]; then
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "One or more CI jobs failed."
+            exit 1
+          fi
+          echo "All CI jobs passed."

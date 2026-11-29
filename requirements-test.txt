@@ -1,0 +1,9 @@
+# Minimal dependencies required to import and unit-test the core modules in CI.
+# Heavy / optional stacks (torch, faster-whisper, vosk, resemblyzer, kokoro-onnx,
+# pywinauto) are intentionally excluded to keep CI fast and deterministic.
+# Hardware and model integration is validated locally and in nightly runs.
+numpy
+psutil
+pyautogui
+python-dotenv
+requests

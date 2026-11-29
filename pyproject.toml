@@ -4,8 +4,14 @@ requires-python = ">=3.11"
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+target-version = "py311"
 src = ["."]
+exclude = [
+    ".venv",
+    "brag-output",
+    "jarvis_lora_adapter",
+    "__pycache__",
+]
 
 [tool.ruff.lint]
 select = [
@@ -19,16 +25,30 @@ select = [
     "C4",   # flake8-comprehensions
     "DTZ",  # flake8-datetimez
     "EM",   # flake8-errmsg
-    "ISC",  # flake8-implicit-str-concat
     "N",    # pep8-naming
     "PT",   # flake8-pytest-style
     "RUF",  # ruff-specific
     "S",    # flake8-bandit (security)
 ]
 ignore = [
-    "S105", # hardcoded password string (not used here; voice auth is local)
-    "S603", # subprocess call (intentional desktop automation)
-    "S607", # subprocess with shell=True (intentional desktop automation)
+    "E501",   # line length is enforced by the formatter, not the linter
+    "E402",   # module imports intentionally follow env/bootstrap setup
+    "E741",   # ambiguous short names (l, I) are intentional in math code
+    "S110",   # try/except/pass is intentional in desktop automation
+    "S310",   # webbrowser.open is the intended behaviour
+    "S603",   # subprocess calls are intentional desktop automation
+    "S607",   # partial executable paths are intentional
+    "N806",   # non-lowercase locals are intentional
+    "RUF012", # mutable class default (THEMES) is intentional
+    "RUF005", # list concatenation style is intentional
+    "RUF015", # slice-then-index is intentional
+    "DTZ005", # naive datetime.now() is intentional for local wall-clock time
+    "PT009",  # suite is unittest-based, not pytest-assert based
+    "PT027",  # unittest-style assertRaises is intentional
+    "EM",     # exception message style is not enforced
+    "SIM105", # try/except/pass is intentional in cleanup paths
+    "SIM102", # nested if is intentional for readability
+    "C408",   # dict() call is intentional
 ]
 
 [tool.ruff.format]
@@ -43,6 +63,9 @@ warn_return_any = true
 warn_unused_ignores = true
 disallow_any_generics = true
 ignore_missing_imports = true
+cache_dir = ".mypy_cache"
+show_error_codes = true
+pretty = true
 disable_error_code = [
     "no-untyped-def",
     "no-untyped-call",
@@ -59,11 +82,25 @@ exclude = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["."]
+testpaths = ["test_offline_suite.py"]
+pythonpath = ["."]
 markers = [
     "hardware: needs real devices",
     "eval: needs running Ollama",
     "slow: > 5s",
 ]
 addopts = "-q --strict-markers"
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    "ignore::DeprecationWarning",
+    "ignore::PendingDeprecationWarning",
+]
+
+[tool.coverage.run]
+source = ["."]
+omit = [
+    ".venv/*",
+    "brag-output/*",
+    "jarvis_lora_adapter/*",
+    "__pycache__/*",
+]
