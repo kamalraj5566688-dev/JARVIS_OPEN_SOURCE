@@ -50,6 +50,7 @@ from jarvis_memory import JarvisMemory
 from overlay import start_overlay
 from settings import env_flag, env_float
 from trace_logger import TraceLogger
+from voice_auth import VoiceAuthGate
 
 # ----------------- Configuration & Audio Setup -----------------
 SAMPLE_RATE = 16000
@@ -131,6 +132,8 @@ if VOICE_AUTH_ENABLED:
         VOICE_AUTH_ENABLED = False
 else:
     print('[+] Public Mode: voice authentication disabled (open access).')
+
+auth_gate = VoiceAuthGate(VOICE_AUTH_ENABLED, speaker)
 
 print('Initializing OpenJarvis Memory & Trace Logger...')
 memory = JarvisMemory()
@@ -609,16 +612,19 @@ def handle_wake(wake_audio, ui_pill, pre_extracted_command: str = ''):
     audio is verified before the command is accepted. Keyboard-triggered turns
     (wake_audio is None) bypass verification because they require physical access.
     """
-    if VOICE_AUTH_ENABLED and speaker is not None and speaker.profile_exists and wake_audio:
+    if auth_gate.active and wake_audio:
         ui_pill.set_state('VERIFYING')
-        ok, similarity = speaker.verify(wake_audio)
-        if not ok:
-            print(f'[Auth] Rejected (similarity {similarity:.3f})', flush=True)
-            ui_pill.set_state('REJECTED')
-            speech_engine.speak("I'm sorry, sir. I do not recognize your voice.")
-            ui_pill.set_state('IDLE')
-            _drain_queue()
-            return
+
+    ok, similarity = auth_gate.check(wake_audio)
+    if not ok:
+        print(f'[Auth] Rejected (similarity {similarity:.3f})', flush=True)
+        ui_pill.set_state('REJECTED')
+        speech_engine.speak("I'm sorry, sir. I do not recognize your voice.")
+        ui_pill.set_state('IDLE')
+        _drain_queue()
+        return
+
+    if auth_gate.active and wake_audio:
         print(f'[Auth] Verified (similarity {similarity:.3f})', flush=True)
 
     ui_pill.set_state('LISTENING')

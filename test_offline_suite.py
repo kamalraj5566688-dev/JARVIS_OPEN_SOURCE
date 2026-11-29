@@ -498,5 +498,64 @@ class TestFemaleVoiceTTS(unittest.TestCase):
             mock_tts.setProperty.assert_any_call('voice', 'voice_zira')
 
 
+class TestVoiceAuthGate(unittest.TestCase):
+    """Verifies the biometric gate: disabled, no profile, accept, reject, cooldown."""
+
+    @staticmethod
+    def _speaker(exists=True, ok=True, sim=0.9):
+        sp = MagicMock()
+        sp.profile_exists = exists
+        sp.verify.return_value = (ok, sim)
+        return sp
+
+    def test_disabled_grants_access(self):
+        from voice_auth import VoiceAuthGate
+
+        gate = VoiceAuthGate(enabled=False, speaker=self._speaker())
+        ok, sim = gate.check(b'audio')
+        self.assertTrue(ok)
+        self.assertEqual(sim, 1.0)
+
+    def test_no_profile_grants_access(self):
+        from voice_auth import VoiceAuthGate
+
+        gate = VoiceAuthGate(enabled=True, speaker=self._speaker(exists=False))
+        ok, _ = gate.check(b'audio')
+        self.assertTrue(ok)
+
+    def test_keyboard_trigger_bypasses(self):
+        from voice_auth import VoiceAuthGate
+
+        gate = VoiceAuthGate(enabled=True, speaker=self._speaker())
+        ok, _ = gate.check(None)
+        self.assertTrue(ok)
+
+    def test_owner_accepted(self):
+        from voice_auth import VoiceAuthGate
+
+        gate = VoiceAuthGate(enabled=True, speaker=self._speaker(ok=True, sim=0.91))
+        ok, sim = gate.check(b'audio', now=100.0)
+        self.assertTrue(ok)
+        self.assertAlmostEqual(sim, 0.91)
+
+    def test_reject_and_cooldown(self):
+        from voice_auth import VoiceAuthGate
+
+        gate = VoiceAuthGate(enabled=True, speaker=self._speaker(ok=False, sim=0.2), cooldown=3.0)
+        ok, sim = gate.check(b'audio', now=100.0)
+        self.assertFalse(ok)
+        self.assertAlmostEqual(sim, 0.2)
+
+        # Immediate retry is blocked by the cooldown (verify not called again).
+        ok2, sim2 = gate.check(b'audio', now=101.0)
+        self.assertFalse(ok2)
+        self.assertEqual(sim2, 0.0)
+        self.assertEqual(gate.speaker.verify.call_count, 1)
+
+        # After the cooldown, verification runs again.
+        gate.check(b'audio', now=104.0)
+        self.assertEqual(gate.speaker.verify.call_count, 2)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
