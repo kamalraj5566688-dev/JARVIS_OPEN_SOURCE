@@ -69,3 +69,18 @@ desktop.ini
 # Temporary scratch scripts & logs
 scratch/
 *.log
+*.tmp
+
+# Tooling caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Agent / tooling config (machine-local)
+.kilo/
+
+# Hyperframes editor state & generated share text
+.hyperframes/
+share-copy.txt
