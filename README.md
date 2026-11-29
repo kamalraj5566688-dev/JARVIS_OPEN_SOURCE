@@ -128,6 +128,8 @@ python -m venv .venv
 
 ```powershell
 pip install -r requirements.txt
+# Optional: QLoRA fine-tuning dependencies
+pip install -r requirements-training.txt
 ```
 
 ### 4. Setup Offline Speech Model

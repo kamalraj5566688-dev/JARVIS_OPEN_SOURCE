@@ -97,7 +97,7 @@ jobs:
         run: pip install pip-audit==2.7.3
 
       - name: Dependency vulnerability audit
-        run: pip-audit -r requirements.txt
+        run: pip-audit -r requirements-runtime.txt
 
   # ------------------------------------------------------------------
   # Tests: offline unit suite on Windows (pyautogui/psutil are Windows-first)

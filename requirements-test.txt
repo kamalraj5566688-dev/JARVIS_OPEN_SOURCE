@@ -2,8 +2,8 @@
 # Heavy / optional stacks (torch, faster-whisper, vosk, resemblyzer, kokoro-onnx,
 # pywinauto) are intentionally excluded to keep CI fast and deterministic.
 # Hardware and model integration is validated locally and in nightly runs.
-numpy
-psutil
-pyautogui
-python-dotenv
-requests
+numpy==2.5.3
+psutil==7.2.2
+PyAutoGUI==0.9.54
+python-dotenv==1.2.3
+requests==2.34.2

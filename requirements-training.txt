@@ -1,10 +1,7 @@
-# J.A.R.V.I.S. (OpenJarvis) GPU Fine-Tuning Dependencies
-# Optimized for NVIDIA RTX 3050 Laptop GPU (4 GB VRAM)
+# Optional QLoRA fine-tuning dependencies.
+# Install (after the runtime set): pip install -r requirements-training.txt
 
-torch --index-url https://download.pytorch.org/whl/cu121
-transformers>=4.40.0
-peft>=0.10.0
-accelerate>=0.29.0
-datasets>=2.18.0
-bitsandbytes>=0.43.0
-trl>=0.8.0
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.2,<3
+transformers==5.19.0
+peft==0.21.2

@@ -1,0 +1,20 @@
+# Core runtime dependencies for J.A.R.V.I.S. (pinned for reproducibility).
+# Install: pip install -r requirements-runtime.txt
+
+numpy==2.5.3
+sounddevice==0.5.6
+ollama==0.6.3
+vosk==0.3.45
+pyttsx3==2.99
+PyAutoGUI==0.9.54
+psutil==7.2.2
+python-dotenv==1.2.3
+requests==2.34.2
+faster-whisper==1.2.1
+Resemblyzer==0.1.4
+kokoro-onnx==0.6.1
+pywin32==312
+
+# PyTorch CPU wheel is required by Resemblyzer for voice biometrics.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.2,<3
