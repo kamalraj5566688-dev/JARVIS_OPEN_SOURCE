@@ -651,5 +651,45 @@ class TestResilience(unittest.TestCase):
         self.assertFalse(breaker.allow())
 
 
+class TestCallHandler(unittest.TestCase):
+    """Verifies call detection policy and answer/decline behaviour."""
+
+    def test_policy_asks_when_present(self):
+        from call_handler import CallPolicy
+
+        policy = CallPolicy(auto_answer=False, ask=True)
+        with patch('call_handler.is_user_present', return_value=True):
+            decision = policy.evaluate('Zoom Meeting')
+        self.assertEqual(decision.action, 'ask')
+
+    def test_policy_auto_answers_when_away(self):
+        from call_handler import CallPolicy
+
+        policy = CallPolicy(auto_answer=True, ask=True)
+        with patch('call_handler.is_user_present', return_value=False):
+            decision = policy.evaluate('Zoom Meeting')
+        self.assertEqual(decision.action, 'auto_answer')
+
+    def test_policy_ignores_repeat_window(self):
+        from call_handler import CallPolicy
+
+        policy = CallPolicy(auto_answer=False, ask=True)
+        with patch('call_handler.is_user_present', return_value=True):
+            first = policy.evaluate('Zoom Meeting')
+            second = policy.evaluate('Zoom Meeting')
+        self.assertEqual(first.action, 'ask')
+        self.assertEqual(second.action, 'ignore')
+
+    def test_answer_without_hotkey_focuses(self):
+        from call_handler import answer_call
+
+        with (
+            patch('call_handler.focus_call_window', return_value=True),
+            patch.dict(os.environ, {'JARVIS_CALL_ANSWER_HOTKEY': ''}),
+        ):
+            res = answer_call('Zoom Meeting')
+        self.assertIn('focused', res.lower())
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

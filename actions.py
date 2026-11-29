@@ -627,6 +627,31 @@ class DesktopController:
         return f'The time is {time_str} on {date_str}, sir.'
 
     @staticmethod
+    def call_status() -> str:
+        """Reports whether an incoming call window is detected."""
+        from call_handler import detect_incoming_call, is_user_present
+
+        window = detect_incoming_call()
+        if not window:
+            return 'No incoming call detected, sir.'
+        presence = 'present' if is_user_present() else 'away'
+        return f'Incoming call window detected: {window} (you are {presence}), sir.'
+
+    @staticmethod
+    def answer_call() -> str:
+        """Answers the active call window."""
+        from call_handler import answer_call, detect_incoming_call
+
+        return answer_call(detect_incoming_call() or '')
+
+    @staticmethod
+    def decline_call() -> str:
+        """Declines the active call window."""
+        from call_handler import decline_call, detect_incoming_call
+
+        return decline_call(detect_incoming_call() or '')
+
+    @staticmethod
     def play_youtube(query: str) -> str:
         """Plays or searches for a video or music track on YouTube when online."""
         clean_q = query.strip()

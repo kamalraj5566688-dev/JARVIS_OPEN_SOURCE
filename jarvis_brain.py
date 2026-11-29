@@ -81,6 +81,30 @@ JARVIS_TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'answer_call',
+            'description': 'Answer the active incoming call window (Zoom, Teams, Skype, Phone).',
+            'parameters': {'type': 'object', 'properties': {}},
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'decline_call',
+            'description': 'Decline the active incoming call window.',
+            'parameters': {'type': 'object', 'properties': {}},
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'call_status',
+            'description': 'Report whether an incoming call is detected and whether the owner is present.',
+            'parameters': {'type': 'object', 'properties': {}},
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'launch_app',
             'description': 'Opens desktop applications such as VS Code, Terminal, Chrome, Notepad, Calculator, Spotify, Discord, or Explorer.',
             'parameters': {
@@ -567,6 +591,9 @@ class JarvisBrain:
         'run_command',
         'learning_status',
         'trigger_self_training',
+        'answer_call',
+        'decline_call',
+        'call_status',
     }
 
     def execute_tool(self, func_name: str, args: dict[str, Any]) -> str:
@@ -647,6 +674,14 @@ class JarvisBrain:
             if 'my name' in key.lower():
                 self.memory.set_user_name(val)
             return DesktopController.remember_fact(key, val)
+
+        # ---------------- Call handling ----------------
+        if 'take the call' in cmd or 'answer the call' in cmd:
+            return DesktopController.answer_call()
+        if 'decline the call' in cmd or 'reject the call' in cmd:
+            return DesktopController.decline_call()
+        if 'call status' in cmd or 'incoming call' in cmd:
+            return DesktopController.call_status()
 
         # Telemetry & System Diagnostics
         if any(

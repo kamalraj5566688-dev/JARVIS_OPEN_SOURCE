@@ -34,6 +34,7 @@ import json
 import msvcrt
 import queue
 import re
+import threading
 import time
 from collections import deque
 
@@ -657,9 +658,32 @@ def handle_wake(wake_audio, ui_pill, pre_extracted_command: str = ''):
     auto_trainer.on_interaction(voice_notifier=speech_engine)
 
 
+def call_monitor_loop():
+    """Background thread: detect incoming calls and ask or auto-answer."""
+    from call_handler import CallPolicy, answer_call, detect_incoming_call
+
+    policy = CallPolicy(
+        auto_answer=env_flag('JARVIS_CALL_AUTO_ANSWER'),
+        ask=env_flag('JARVIS_CALL_ASK', default='1'),
+    )
+    while True:
+        try:
+            decision = policy.evaluate(detect_incoming_call())
+            if decision.action == 'ask':
+                speech_engine.speak(f'Incoming call from {decision.window}. Shall I take it, sir?')
+            elif decision.action == 'auto_answer':
+                speech_engine.speak(answer_call(decision.window))
+        except Exception:
+            pass
+        time.sleep(3)
+
+
 def main():
     ui_pill = start_overlay()
     ui_pill.set_state('IDLE')
+
+    # Background call monitor (detect + ask / auto-answer).
+    threading.Thread(target=call_monitor_loop, daemon=True).start()
 
     stream = sd.RawInputStream(
         samplerate=SAMPLE_RATE,
