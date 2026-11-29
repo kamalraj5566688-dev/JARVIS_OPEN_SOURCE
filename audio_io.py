@@ -143,13 +143,18 @@ class SpeechEngine:
 
     def _speak_blocking(self, spoken_text: str):
         """Blocking TTS output, intended to run on a background thread."""
+        from emotion import analyze, prosody
+
+        emotion = analyze(spoken_text)
+        pros = prosody(emotion.label)
+
         with self._tts_lock:
             if self.kokoro is not None:
                 try:
                     samples, sample_rate = self.kokoro.create(
                         spoken_text,
                         voice=self.tts_voice,
-                        speed=self.tts_speed,
+                        speed=max(0.5, self.tts_speed * pros['rate'] / 175.0),
                         lang=self.tts_lang,
                     )
                     if samples is not None and len(samples) > 0:
@@ -160,11 +165,23 @@ class SpeechEngine:
                     print(f'[TTS Kokoro Error]: {e}', flush=True)
 
             if self.tts is not None:
+                old_rate = old_pitch = None
                 try:
+                    old_rate = self.tts.getProperty('rate')
+                    old_pitch = self.tts.getProperty('pitch')
+                    self.tts.setProperty('rate', pros['rate'])
+                    self.tts.setProperty('pitch', pros['pitch'])
                     self.tts.say(spoken_text)
                     self.tts.runAndWait()
                 except Exception as e:
                     print(f'[TTS Error]: {e}', flush=True)
+                finally:
+                    if old_rate is not None:
+                        try:
+                            self.tts.setProperty('rate', old_rate)
+                            self.tts.setProperty('pitch', old_pitch)
+                        except Exception:
+                            pass
 
     def transcribe(self, audio_bytes: bytes) -> str:
         """Transcribes PCM 16-bit mono audio bytes into text."""

@@ -592,5 +592,64 @@ class TestAdversarialAndSecurity(unittest.TestCase):
         self.assertEqual(sanitize_for_speech(once), once)
 
 
+class TestEmotion(unittest.TestCase):
+    """Verifies offline sentiment analysis and prosody mapping."""
+
+    def test_positive(self):
+        from emotion import analyze
+
+        self.assertEqual(analyze('Great, all systems are online').label, 'positive')
+
+    def test_negative(self):
+        from emotion import analyze
+
+        self.assertEqual(analyze('Error: the disk is full').label, 'negative')
+
+    def test_urgent(self):
+        from emotion import analyze
+
+        self.assertEqual(analyze('Critical alert now!').label, 'urgent')
+
+    def test_neutral(self):
+        from emotion import analyze
+
+        self.assertEqual(analyze('The time is 10 am').label, 'neutral')
+
+    def test_prosody_keys(self):
+        from emotion import prosody
+
+        for label in ('neutral', 'positive', 'negative', 'urgent'):
+            profile = prosody(label)
+            self.assertIn('rate', profile)
+            self.assertIn('pitch', profile)
+
+
+class TestResilience(unittest.TestCase):
+    """Verifies retry and circuit-breaker primitives."""
+
+    def test_retry_succeeds_after_failures(self):
+        from resilience import retry
+
+        calls = {'n': 0}
+
+        @retry(times=3, delay=0)
+        def flaky():
+            calls['n'] += 1
+            if calls['n'] < 3:
+                raise ValueError('boom')
+            return 'ok'
+
+        self.assertEqual(flaky(), 'ok')
+        self.assertEqual(calls['n'], 3)
+
+    def test_circuit_breaker_opens(self):
+        from resilience import CircuitBreaker
+
+        breaker = CircuitBreaker(failures=2, reset=100)
+        breaker.record(False)
+        breaker.record(False)
+        self.assertFalse(breaker.allow())
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
