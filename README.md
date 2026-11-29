@@ -12,12 +12,23 @@
 
 ## 🌟 Overview
 
-**J.A.R.V.I.S. (Offline Edition)** is an on-device personal voice assistant engineered to run entirely on your local hardware, with **no cloud dependency for speech or reasoning**.
+**J.A.R.V.I.S. (Offline-First Edition)** is an on-device personal voice assistant that runs on your local hardware. Speech recognition, reasoning, and desktop control are fully local; an optional online mode adds web research when a connection is available.
 
-It supports **voice biometric verification**, which can restrict responses to an enrolled owner when enabled. Powered locally by **Ollama**, **Vosk**, **faster-whisper**, and a universal **Windows desktop automation suite**, J.A.R.V.I.S. monitors system telemetry, controls media, launches applications, executes safe shell commands, and retains long-term memory across reboots.
+### What it does
+
+| Area | Capabilities |
+|------|--------------|
+| **Voice** | Vosk wake-word spotting, faster-whisper transcription, emotion-aware TTS (Kokoro / SAPI5) |
+| **Security** | Optional voice-biometric owner verification with a rejection cooldown |
+| **Desktop** | Launch apps, manage windows, control media and volume, capture screenshots, run allowlisted shell commands |
+| **Telemetry** | CPU, RAM, disk, battery, and NVIDIA GPU status |
+| **Calls** | Detect Zoom/Teams/Skype/Phone windows; ask before answering when you are present, auto-answer when away (opt-in) |
+| **Online (optional)** | Web search, Wikipedia summaries, page fetch, and a multi-step planner — all gated by connectivity |
+| **Memory** | Persistent facts and recent history across reboots; interaction traces for the QLoRA training loop |
+| **Reliability** | Exponential-backoff retry and a circuit breaker around flaky calls |
 
 > [!NOTE]
-> This is the **Offline-First Edition**. An upcoming release will introduce the hybrid online multimodal extension for web-connected research and vision tasks.
+> The core is fully offline. Online features activate only when a network connection is available and are never required for core operation.
 
 ---
 
