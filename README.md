@@ -121,6 +121,8 @@ J.A.R.V.I.S. is built on the **six core primitives** of the [OpenJarvis](https:/
 
 ## 🚀 Installation & Quickstart
 
+> **Windows (recommended):** run `powershell -ExecutionPolicy Bypass -File .\install.ps1` — it creates the virtual environment, installs dependencies, downloads the offline models, and adds Desktop/Start Menu shortcuts. The manual steps below are for other platforms or custom setups.
+
 ### 1. Clone the Repository
 
 ```powershell
@@ -232,6 +234,8 @@ J.A.R.V.I.S. logs every spoken command, transcription, and tool execution into `
 
 ```text
 JARVIS_OPEN_SOURCE/
+├── install.ps1                 # One-command Windows installer (venv + deps + models + shortcuts)
+├── uninstall.ps1               # Removes venv + shortcuts (optional data removal)
 ├── main.py                     # Entry-point shim -> jarvis.main
 ├── train_jarvis.py             # Entry-point shim -> jarvis.scripts.train_jarvis
 ├── enroll_voice.py             # Entry-point shim -> jarvis.scripts.enroll_voice
@@ -271,6 +275,8 @@ JARVIS_OPEN_SOURCE/
 ---
 
 ## 🗺️ Roadmap
+
+See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the full phased plan.
 
 - [x] 100% Offline Core (Vosk + Whisper + Ollama)
 - [x] OpenJarvis Persistent Memory & Trace Logging
