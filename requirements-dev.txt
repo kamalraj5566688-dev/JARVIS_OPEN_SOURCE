@@ -4,4 +4,4 @@ mypy==1.11.2
 pytest==8.3.3
 pytest-cov==5.0.0
 hypothesis==6.105.3
-pip-audit==2.7.3
+pip-audit==2.10.1
