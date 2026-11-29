@@ -4,7 +4,9 @@ import time
 import uuid
 from typing import Any
 
-TRACES_FILE = os.path.join(os.path.dirname(__file__), 'traces.jsonl')
+from jarvis.paths import root
+
+TRACES_FILE = root('traces.jsonl')
 
 # Module-level trace counter cache so repeated O(n) full-file line counts are
 # avoided on every interaction (the hot path for auto_trainer).
@@ -140,7 +142,7 @@ class TraceLogger:
                 {'instruction': system_instruction, 'input': query, 'output': target_output}
             )
 
-        out_abs = os.path.join(os.path.dirname(__file__), output_path)
+        out_abs = root(output_path)
         with open(out_abs, 'w', encoding='utf-8') as f:
             json.dump(dataset, f, indent=2, ensure_ascii=False)
 

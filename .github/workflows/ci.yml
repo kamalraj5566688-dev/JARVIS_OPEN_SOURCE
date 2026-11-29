@@ -71,8 +71,9 @@ jobs:
 
       - name: mypy
         run: |
-          mypy main.py jarvis_brain.py actions.py jarvis_memory.py \
-               speaker_verifier.py trace_logger.py settings.py
+          mypy src/jarvis/main.py src/jarvis/jarvis_brain.py src/jarvis/actions.py \
+               src/jarvis/jarvis_memory.py src/jarvis/speaker_verifier.py \
+               src/jarvis/trace_logger.py src/jarvis/settings.py
 
   # ------------------------------------------------------------------
   # Security: secret scanning + dependency vulnerability audit
@@ -132,7 +133,7 @@ jobs:
           pip install -r requirements-dev.txt
 
       - name: Run offline test suite
-        run: pytest -o addopts="" test_offline_suite.py -v --tb=short --junitxml=test-results.xml
+        run: pytest -o addopts="" tests/test_offline_suite.py -v --tb=short --junitxml=test-results.xml
 
       - name: Upload test results
         if: always()

@@ -21,18 +21,42 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-# Ensure current directory is in sys.path
-_base_dir = os.path.dirname(os.path.abspath(__file__))
-if _base_dir not in sys.path:
-    sys.path.insert(0, _base_dir)
+# Ensure the project root and src are importable when run directly.
+_base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_src_dir = os.path.join(_base_dir, 'src')
+for _p in (_src_dir, _base_dir):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from actions import DesktopController
-from jarvis_brain import (
+from jarvis.actions import DesktopController
+from jarvis.jarvis_brain import (
     JarvisBrain,
     normalize_voice_transcript,
     sanitize_for_speech,
 )
-from jarvis_memory import JarvisMemory
+from jarvis.jarvis_memory import JarvisMemory
+
+try:
+    import pyttsx3  # noqa: F401
+    import sounddevice  # noqa: F401
+
+    HAS_AUDIO_DEPS = True
+except Exception:
+    HAS_AUDIO_DEPS = False
+
+try:
+    import faster_whisper  # noqa: F401
+
+    HAS_WHISPER = True
+except Exception:
+    HAS_WHISPER = False
+
+try:
+    import kokoro_onnx  # noqa: F401
+
+    HAS_KOKORO = True
+except Exception:
+    HAS_KOKORO = False
 
 
 class TestOfflineCoreCommands(unittest.TestCase):
@@ -195,34 +219,34 @@ class TestCommandExecutionRobustness(unittest.TestCase):
 class TestNetworkDependentCommandsOffline(unittest.TestCase):
     """Verifies that online commands fail clearly and explain what is needed when offline."""
 
-    @patch('actions.is_network_available', return_value=False)
+    @patch('jarvis.actions.is_network_available', return_value=False)
     def test_search_web_offline(self, mock_net):
         """Search web when offline must fail clearly without opening broken browser tabs."""
         res = DesktopController.search_web('quantum computing')
         self.assertIn('requires an active internet connection', res)
         self.assertIn('offline', res.lower())
 
-    @patch('actions.is_network_available', return_value=False)
+    @patch('jarvis.actions.is_network_available', return_value=False)
     def test_play_youtube_offline(self, mock_net):
         """YouTube playback when offline must explain that network access is required."""
         res = DesktopController.play_youtube('Iron Man theme')
         self.assertIn('requires an active internet connection', res)
         self.assertIn('offline', res.lower())
 
-    @patch('actions.is_network_available', return_value=False)
+    @patch('jarvis.actions.is_network_available', return_value=False)
     def test_get_weather_offline(self, mock_net):
         """Weather queries when offline must explain that network access is required."""
         res = DesktopController.get_weather('New York')
         self.assertIn('active internet connection', res.lower())
         self.assertIn('offline', res.lower())
 
-    @patch('actions.is_network_available', return_value=False)
+    @patch('jarvis.actions.is_network_available', return_value=False)
     def test_open_site_remote_offline(self, mock_net):
         """Remote websites when offline must not pretend to succeed."""
         res = DesktopController.open_site('youtube')
         self.assertIn('requires an active internet connection', res)
 
-    @patch('actions.is_network_available', return_value=False)
+    @patch('jarvis.actions.is_network_available', return_value=False)
     def test_open_site_local_offline(self, mock_net):
         """Local file or localhost addresses must still be permitted offline."""
         with patch('webbrowser.open') as mock_open:
@@ -230,7 +254,7 @@ class TestNetworkDependentCommandsOffline(unittest.TestCase):
             self.assertIn('Navigating to local address', res)
             mock_open.assert_called_once()
 
-    @patch('actions.is_network_available', return_value=False)
+    @patch('jarvis.actions.is_network_available', return_value=False)
     def test_run_macro_coding_offline(self, mock_net):
         """Coding macro offline opens local tools (VS Code, Terminal) and notes GitHub was omitted."""
         with patch.object(
@@ -241,7 +265,7 @@ class TestNetworkDependentCommandsOffline(unittest.TestCase):
             self.assertIn('offline', res.lower())
             self.assertIn('GitHub was omitted', res)
 
-    @patch('actions.is_network_available', return_value=False)
+    @patch('jarvis.actions.is_network_available', return_value=False)
     @pytest.mark.hardware
     def test_run_macro_chill_offline(self, mock_net):
         """Break mode offline balances volume and notes online streaming is unavailable."""
@@ -389,7 +413,7 @@ class TestAdapterDeployment(unittest.TestCase):
     """Verifies the trained adapter is attached to the Ollama modelfile and never silently skipped."""
 
     def test_adapter_directive_inserted_after_from(self):
-        from train_jarvis import build_modelfile_with_adapter
+        from jarvis.scripts.train_jarvis import build_modelfile_with_adapter
 
         base = 'FROM qwen2.5:1.5b\nPARAMETER temperature 0.2\n'
         out = build_modelfile_with_adapter(base, './jarvis_lora_adapter')
@@ -399,20 +423,20 @@ class TestAdapterDeployment(unittest.TestCase):
         self.assertIn('jarvis_lora_adapter', lines[1])
 
     def test_adapter_path_is_absolute(self):
-        from train_jarvis import build_modelfile_with_adapter
+        from jarvis.scripts.train_jarvis import build_modelfile_with_adapter
 
         out = build_modelfile_with_adapter('FROM qwen2.5:1.5b\n', './jarvis_lora_adapter')
         adapter_line = [l for l in out.splitlines() if l.strip().startswith('ADAPTER ')][0]
         self.assertTrue(Path(adapter_line.split(' ', 1)[1]).is_absolute())
 
     def test_missing_from_is_rejected(self):
-        from train_jarvis import build_modelfile_with_adapter
+        from jarvis.scripts.train_jarvis import build_modelfile_with_adapter
 
         with self.assertRaises(ValueError):
             build_modelfile_with_adapter('PARAMETER temperature 0.2\n', './jarvis_lora_adapter')
 
     def test_deploy_refuses_when_adapter_missing(self):
-        from train_jarvis import deploy_to_ollama
+        from jarvis.scripts.train_jarvis import deploy_to_ollama
 
         missing = os.path.join(tempfile.gettempdir(), 'jarvis_missing_adapter_dir_xyz')
         self.assertFalse(deploy_to_ollama(adapter_dir=missing))
@@ -422,7 +446,7 @@ class TestSettingsFlags(unittest.TestCase):
     """Verifies environment flag parsing, including legacy aliases."""
 
     def test_flag_aliases(self):
-        from settings import env_flag
+        from jarvis.settings import env_flag
 
         with patch.dict(os.environ, {'JARVIS_VOICE_AUTH': '1'}, clear=False):
             self.assertTrue(env_flag('JARVIS_REQUIRE_VOICE_AUTH', 'JARVIS_VOICE_AUTH'))
@@ -432,34 +456,39 @@ class TestSettingsFlags(unittest.TestCase):
             self.assertFalse(env_flag('JARVIS_REQUIRE_VOICE_AUTH', 'JARVIS_VOICE_AUTH'))
 
     def test_flag_default(self):
-        from settings import env_flag
+        from jarvis.settings import env_flag
 
         with patch.dict(os.environ, {}, clear=True):
             self.assertFalse(env_flag('JARVIS_UNSET_FLAG'))
             self.assertTrue(env_flag('JARVIS_UNSET_FLAG', default='1'))
 
     def test_env_float_falls_back(self):
-        from settings import env_float
+        from jarvis.settings import env_float
 
         with patch.dict(os.environ, {'JARVIS_VERIFY_THRESHOLD': 'not-a-number'}, clear=False):
             self.assertEqual(env_float('JARVIS_VERIFY_THRESHOLD', 0.62), 0.62)
 
 
+@unittest.skipUnless(HAS_AUDIO_DEPS, 'audio dependencies not installed')
 class TestFemaleVoiceTTS(unittest.TestCase):
     """Verifies unified female Kokoro TTS synthesis and SAPI5 female fallback."""
 
     def test_prepare_spoken_text_normalizes_jarvis(self):
-        from audio_io import SpeechEngine
+        from jarvis.audio_io import SpeechEngine
 
         self.assertEqual(
             SpeechEngine._prepare_spoken_text('J.A.R.V.I.S. is ready.'), 'Jarvis is ready.'
         )
 
+    @unittest.skipUnless(HAS_KOKORO, 'kokoro-onnx not installed')
     def test_kokoro_synthesizes_female_audio_offline(self):
         """Kokoro ONNX model synthesizes non-empty audio using a female voice without network."""
-        from audio_io import SpeechEngine
+        from jarvis.audio_io import SpeechEngine
 
-        with patch('audio_io.sd.play') as mock_play, patch('audio_io.sd.wait') as mock_wait:
+        with (
+            patch('jarvis.audio_io.sd.play') as mock_play,
+            patch('jarvis.audio_io.sd.wait') as mock_wait,
+        ):
             engine = SpeechEngine()
             self.assertIsNotNone(
                 engine.kokoro, 'Kokoro ONNX engine should initialize from local models/'
@@ -476,9 +505,10 @@ class TestFemaleVoiceTTS(unittest.TestCase):
             self.assertEqual(sample_rate, 24000)
             mock_wait.assert_called_once()
 
+    @unittest.skipUnless(HAS_WHISPER, 'faster-whisper not installed')
     def test_sapi5_fallback_prefers_female_voice(self):
         """When Kokoro models are absent, SAPI5 fallback must select a female voice over male voices."""
-        import audio_io
+        from jarvis import audio_io
 
         male_voice = MagicMock()
         male_voice.name = 'Microsoft George - English (United Kingdom)'
@@ -491,7 +521,7 @@ class TestFemaleVoiceTTS(unittest.TestCase):
 
         with (
             patch.dict(os.environ, {'JARVIS_KOKORO_MODEL': 'nonexistent_kokoro.onnx'}, clear=False),
-            patch('audio_io.pyttsx3.init', return_value=mock_tts),
+            patch('jarvis.audio_io.pyttsx3.init', return_value=mock_tts),
             patch('faster_whisper.WhisperModel', side_effect=RuntimeError('skip stt in unit test')),
         ):
             audio_io.SpeechEngine()
@@ -509,7 +539,7 @@ class TestVoiceAuthGate(unittest.TestCase):
         return sp
 
     def test_disabled_grants_access(self):
-        from voice_auth import VoiceAuthGate
+        from jarvis.voice_auth import VoiceAuthGate
 
         gate = VoiceAuthGate(enabled=False, speaker=self._speaker())
         ok, sim = gate.check(b'audio')
@@ -517,21 +547,21 @@ class TestVoiceAuthGate(unittest.TestCase):
         self.assertEqual(sim, 1.0)
 
     def test_no_profile_grants_access(self):
-        from voice_auth import VoiceAuthGate
+        from jarvis.voice_auth import VoiceAuthGate
 
         gate = VoiceAuthGate(enabled=True, speaker=self._speaker(exists=False))
         ok, _ = gate.check(b'audio')
         self.assertTrue(ok)
 
     def test_keyboard_trigger_bypasses(self):
-        from voice_auth import VoiceAuthGate
+        from jarvis.voice_auth import VoiceAuthGate
 
         gate = VoiceAuthGate(enabled=True, speaker=self._speaker())
         ok, _ = gate.check(None)
         self.assertTrue(ok)
 
     def test_owner_accepted(self):
-        from voice_auth import VoiceAuthGate
+        from jarvis.voice_auth import VoiceAuthGate
 
         gate = VoiceAuthGate(enabled=True, speaker=self._speaker(ok=True, sim=0.91))
         ok, sim = gate.check(b'audio', now=100.0)
@@ -539,7 +569,7 @@ class TestVoiceAuthGate(unittest.TestCase):
         self.assertAlmostEqual(sim, 0.91)
 
     def test_reject_and_cooldown(self):
-        from voice_auth import VoiceAuthGate
+        from jarvis.voice_auth import VoiceAuthGate
 
         gate = VoiceAuthGate(enabled=True, speaker=self._speaker(ok=False, sim=0.2), cooldown=3.0)
         ok, sim = gate.check(b'audio', now=100.0)
@@ -596,27 +626,27 @@ class TestEmotion(unittest.TestCase):
     """Verifies offline sentiment analysis and prosody mapping."""
 
     def test_positive(self):
-        from emotion import analyze
+        from jarvis.emotion import analyze
 
         self.assertEqual(analyze('Great, all systems are online').label, 'positive')
 
     def test_negative(self):
-        from emotion import analyze
+        from jarvis.emotion import analyze
 
         self.assertEqual(analyze('Error: the disk is full').label, 'negative')
 
     def test_urgent(self):
-        from emotion import analyze
+        from jarvis.emotion import analyze
 
         self.assertEqual(analyze('Critical alert now!').label, 'urgent')
 
     def test_neutral(self):
-        from emotion import analyze
+        from jarvis.emotion import analyze
 
         self.assertEqual(analyze('The time is 10 am').label, 'neutral')
 
     def test_prosody_keys(self):
-        from emotion import prosody
+        from jarvis.emotion import prosody
 
         for label in ('neutral', 'positive', 'negative', 'urgent'):
             profile = prosody(label)
@@ -628,7 +658,7 @@ class TestResilience(unittest.TestCase):
     """Verifies retry and circuit-breaker primitives."""
 
     def test_retry_succeeds_after_failures(self):
-        from resilience import retry
+        from jarvis.resilience import retry
 
         calls = {'n': 0}
 
@@ -643,7 +673,7 @@ class TestResilience(unittest.TestCase):
         self.assertEqual(calls['n'], 3)
 
     def test_circuit_breaker_opens(self):
-        from resilience import CircuitBreaker
+        from jarvis.resilience import CircuitBreaker
 
         breaker = CircuitBreaker(failures=2, reset=100)
         breaker.record(False)
@@ -655,36 +685,36 @@ class TestCallHandler(unittest.TestCase):
     """Verifies call detection policy and answer/decline behaviour."""
 
     def test_policy_asks_when_present(self):
-        from call_handler import CallPolicy
+        from jarvis.call_handler import CallPolicy
 
         policy = CallPolicy(auto_answer=False, ask=True)
-        with patch('call_handler.is_user_present', return_value=True):
+        with patch('jarvis.call_handler.is_user_present', return_value=True):
             decision = policy.evaluate('Zoom Meeting')
         self.assertEqual(decision.action, 'ask')
 
     def test_policy_auto_answers_when_away(self):
-        from call_handler import CallPolicy
+        from jarvis.call_handler import CallPolicy
 
         policy = CallPolicy(auto_answer=True, ask=True)
-        with patch('call_handler.is_user_present', return_value=False):
+        with patch('jarvis.call_handler.is_user_present', return_value=False):
             decision = policy.evaluate('Zoom Meeting')
         self.assertEqual(decision.action, 'auto_answer')
 
     def test_policy_ignores_repeat_window(self):
-        from call_handler import CallPolicy
+        from jarvis.call_handler import CallPolicy
 
         policy = CallPolicy(auto_answer=False, ask=True)
-        with patch('call_handler.is_user_present', return_value=True):
+        with patch('jarvis.call_handler.is_user_present', return_value=True):
             first = policy.evaluate('Zoom Meeting')
             second = policy.evaluate('Zoom Meeting')
         self.assertEqual(first.action, 'ask')
         self.assertEqual(second.action, 'ignore')
 
     def test_answer_without_hotkey_focuses(self):
-        from call_handler import answer_call
+        from jarvis.call_handler import answer_call
 
         with (
-            patch('call_handler.focus_call_window', return_value=True),
+            patch('jarvis.call_handler.focus_call_window', return_value=True),
             patch.dict(os.environ, {'JARVIS_CALL_ANSWER_HOTKEY': ''}),
         ):
             res = answer_call('Zoom Meeting')

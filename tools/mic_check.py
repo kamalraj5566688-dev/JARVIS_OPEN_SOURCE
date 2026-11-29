@@ -1,8 +1,13 @@
 import json
+import os
+import sys
 
 import numpy as np
 import sounddevice as sd
 from vosk import KaldiRecognizer, Model
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
+from jarvis.paths import root
 
 print('1. Available Input Devices:')
 devices = sd.query_devices()
@@ -11,7 +16,7 @@ for idx, d in enumerate(devices):
         print(f"  [{idx}] {d['name']} (Default: {idx == sd.default.device[0]})")
 
 print('\n2. Loading Vosk Model...')
-model = Model('models/vosk-model-small-en-in-0.4')
+model = Model(root('models', 'vosk-model-small-en-in-0.4'))
 rec = KaldiRecognizer(model, 16000)
 
 print('\n3. Testing live audio & mic levels...')

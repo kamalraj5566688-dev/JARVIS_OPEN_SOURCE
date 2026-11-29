@@ -21,7 +21,7 @@ try:
 except ImportError:
     win32api = None
 
-from jarvis_memory import JarvisMemory
+from jarvis.jarvis_memory import JarvisMemory
 
 # Jarvis only executes discrete keyboard shortcuts (volume, media, window keys).
 # Disabling FAILSAFE ensures keyboard shortcuts succeed even if the mouse is parked at (0, 0).
@@ -70,14 +70,14 @@ class DesktopController:
     @staticmethod
     def learning_status() -> str:
         """Reports autonomous self-training and continual learning status."""
-        from auto_trainer import auto_trainer
+        from jarvis.auto_trainer import auto_trainer
 
         return auto_trainer.get_status_summary()
 
     @staticmethod
     def trigger_self_training() -> str:
         """Triggers an autonomous background fine-tuning cycle immediately."""
-        from auto_trainer import auto_trainer
+        from jarvis.auto_trainer import auto_trainer
 
         success = auto_trainer.trigger_background_training()
         if success:
@@ -629,7 +629,7 @@ class DesktopController:
     @staticmethod
     def call_status() -> str:
         """Reports whether an incoming call window is detected."""
-        from call_handler import detect_incoming_call, is_user_present
+        from jarvis.call_handler import detect_incoming_call, is_user_present
 
         window = detect_incoming_call()
         if not window:
@@ -640,14 +640,14 @@ class DesktopController:
     @staticmethod
     def answer_call() -> str:
         """Answers the active call window."""
-        from call_handler import answer_call, detect_incoming_call
+        from jarvis.call_handler import answer_call, detect_incoming_call
 
         return answer_call(detect_incoming_call() or '')
 
     @staticmethod
     def decline_call() -> str:
         """Declines the active call window."""
-        from call_handler import decline_call, detect_incoming_call
+        from jarvis.call_handler import decline_call, detect_incoming_call
 
         return decline_call(detect_incoming_call() or '')
 

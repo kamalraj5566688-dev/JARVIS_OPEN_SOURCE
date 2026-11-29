@@ -7,8 +7,10 @@ import pyttsx3
 import sounddevice as sd
 from dotenv import load_dotenv
 
+from jarvis.paths import PROJECT_ROOT
+
 # Ensure environment variables are loaded
-_base_dir = os.path.dirname(os.path.abspath(__file__))
+_base_dir = str(PROJECT_ROOT)
 _env_path = os.path.join(_base_dir, '.env')
 if os.path.exists(_env_path):
     load_dotenv(_env_path)
@@ -143,7 +145,7 @@ class SpeechEngine:
 
     def _speak_blocking(self, spoken_text: str):
         """Blocking TTS output, intended to run on a background thread."""
-        from emotion import analyze, prosody
+        from jarvis.emotion import analyze, prosody
 
         emotion = analyze(spoken_text)
         pros = prosody(emotion.label)

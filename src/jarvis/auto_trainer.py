@@ -14,10 +14,11 @@ import threading
 import time
 from typing import Any
 
-from trace_logger import count_traces_cached
+from jarvis.paths import root
+from jarvis.trace_logger import count_traces_cached
 
-STATE_FILE = os.path.join(os.path.dirname(__file__), 'training_state.json')
-TRACES_FILE = os.path.join(os.path.dirname(__file__), 'traces.jsonl')
+STATE_FILE = root('training_state.json')
+TRACES_FILE = root('traces.jsonl')
 DEFAULT_THRESHOLD = 20  # Train every 20 new interactions
 
 
@@ -44,9 +45,7 @@ class JarvisAutoTrainer:
             except Exception:
                 pass
         return {
-            'total_cycles': 1
-            if os.path.exists(os.path.join(os.path.dirname(__file__), 'jarvis_lora_adapter'))
-            else 0,
+            'total_cycles': 1 if os.path.exists(root('jarvis_lora_adapter')) else 0,
             'last_trained_timestamp': time.time(),
             'last_trained_trace_count': self._count_current_traces(),
             'status': 'idle',
@@ -131,8 +130,8 @@ class JarvisAutoTrainer:
             current_traces = self._count_current_traces()
             print('\n[AutoTrainer] === Phase 1: Synthesizing SFT Dataset ===', flush=True)
 
-            script_path = os.path.join(os.path.dirname(__file__), 'train_jarvis.py')
-            python_exe = os.path.join(os.path.dirname(__file__), '.venv', 'Scripts', 'python.exe')
+            script_path = os.path.join(os.path.dirname(__file__), 'scripts', 'train_jarvis.py')
+            python_exe = root('.venv', 'Scripts', 'python.exe')
             if not os.path.exists(python_exe):
                 python_exe = 'python'
 

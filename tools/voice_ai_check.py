@@ -9,14 +9,10 @@ import numpy as np
 import sounddevice as sd
 from dotenv import load_dotenv
 
-_base_dir = os.path.dirname(os.path.abspath(__file__))
+_base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 load_dotenv(os.path.join(_base_dir, '.env'))
 
 os.environ['HF_HUB_DISABLE_SYMLINKS_WARNING'] = '1'
-if 'HF_HOME' not in os.environ and os.path.exists(r'E:\.cache\huggingface'):
-    os.environ['HF_HOME'] = r'E:\.cache\huggingface'
-if 'HF_HUB_CACHE' not in os.environ and os.path.exists(r'E:\.cache\huggingface\hub'):
-    os.environ['HF_HUB_CACHE'] = r'E:\.cache\huggingface\hub'
 
 SAMPLE_RATE = 16000
 BLOCK_SIZE = 4000

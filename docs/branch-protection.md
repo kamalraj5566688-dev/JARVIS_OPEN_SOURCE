@@ -54,8 +54,8 @@ Run the same checks locally before pushing:
 pip install -r requirements-dev.txt
 ruff check .
 ruff format --check .
-mypy main.py jarvis_brain.py actions.py jarvis_memory.py speaker_verifier.py trace_logger.py settings.py
-pytest test_offline_suite.py -v -m "not hardware"
+mypy src/jarvis/main.py src/jarvis/jarvis_brain.py src/jarvis/actions.py src/jarvis/jarvis_memory.py src/jarvis/speaker_verifier.py src/jarvis/trace_logger.py src/jarvis/settings.py
+pytest tests/test_offline_suite.py -v -m "not hardware"
 ```
 
 > The `hardware` marker covers tests that drive the real GUI (screenshots,

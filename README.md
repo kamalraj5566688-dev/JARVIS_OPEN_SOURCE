@@ -221,23 +221,38 @@ J.A.R.V.I.S. logs every spoken command, transcription, and tool execution into `
 
 ```text
 JARVIS_OPEN_SOURCE/
-├── main.py                     # Central orchestrator loop (wake, VAD, verify, LLM, TTS)
-├── jarvis_brain.py             # Core Cognitive Engine, dynamic system prompt & fast reflex fallback
-├── actions.py                  # Universal desktop controller, hardware telemetry & offline gates
-├── audio_io.py                 # Text-To-Speech (pyttsx3) & Speech-To-Text (faster-whisper)
-├── speaker_verifier.py         # Resemblyzer acoustic voice biometrics engine
-├── enroll_voice.py             # CLI tool to record owner voice profile
-├── jarvis_memory.py            # OpenJarvis atomic persistent long-term memory engine
-├── trace_logger.py             # OpenJarvis interaction trace collector
-├── auto_trainer.py             # Autonomous continuous learning & background fine-tuning daemon
-├── train_jarvis.py             # SFT dataset compiler & QLoRA fine-tuning pipeline
-├── jarvis.modelfile            # Ollama definition for J.A.R.V.I.S. persona
-├── overlay.py                  # Tkinter floating HUD status pill
-├── test_offline_suite.py       # Comprehensive 33-test automated offline verification suite
-├── setup_models.py             # Automated offline Vosk model downloader
-├── requirements.txt            # Core runtime dependencies
-├── requirements-training.txt   # Optional GPU fine-tuning dependencies
+├── main.py                     # Entry-point shim -> jarvis.main
+├── train_jarvis.py             # Entry-point shim -> jarvis.scripts.train_jarvis
+├── enroll_voice.py             # Entry-point shim -> jarvis.scripts.enroll_voice
+├── setup_models.py             # Entry-point shim -> jarvis.scripts.setup_models
+├── pyproject.toml              # Ruff / mypy / pytest / coverage configuration
+├── requirements.txt            # Default install (runtime)
+├── requirements-runtime.txt    # Pinned runtime dependencies
+├── requirements-training.txt   # Pinned QLoRA fine-tuning dependencies
+├── requirements-test.txt       # Minimal CI test dependencies
+├── requirements-dev.txt        # Lint / type / test tooling
+├── jarvis.modelfile            # Ollama definition for the J.A.R.V.I.S. persona
 ├── .env.example                # Configuration template
+├── src/
+│   └── jarvis/                 # Application package
+│       ├── main.py             # Central orchestrator (wake, VAD, verify, LLM, TTS)
+│       ├── jarvis_brain.py     # Cognitive engine, prompt, tool schemas, fallback
+│       ├── actions.py          # Desktop controller, telemetry, offline gates
+│       ├── audio_io.py         # TTS (Kokoro/pyttsx3) + STT (faster-whisper)
+│       ├── speaker_verifier.py # Resemblyzer voice biometrics
+│       ├── voice_auth.py       # Biometric gate with rejection cooldown
+│       ├── call_handler.py     # Incoming-call detection + ask / auto-answer
+│       ├── emotion.py          # Offline sentiment + TTS prosody
+│       ├── resilience.py       # Retry + circuit breaker
+│       ├── jarvis_memory.py    # Atomic persistent long-term memory
+│       ├── trace_logger.py     # Interaction trace collector
+│       ├── auto_trainer.py     # Background fine-tuning daemon
+│       ├── overlay.py          # Tkinter floating HUD status pill
+│       ├── settings.py         # Env flag / float / int / str parsing
+│       └── scripts/            # train_jarvis, enroll_voice, setup_models
+├── tests/                      # Offline + adversarial verification suite
+├── tools/                      # Manual diagnostics (mic check, voice AI check)
+├── docs/                       # Guides, reconciliation, branch protection
 ├── LICENSE                     # MIT License
 └── README.md                   # Project documentation
 ```

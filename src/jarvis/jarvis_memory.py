@@ -4,7 +4,9 @@ import re
 import time
 from typing import Any
 
-MEMORY_FILE = os.path.join(os.path.dirname(__file__), 'jarvis_memory.json')
+from jarvis.paths import root
+
+MEMORY_FILE = root('jarvis_memory.json')
 
 DEFAULT_MEMORY = {
     'user_profile': {

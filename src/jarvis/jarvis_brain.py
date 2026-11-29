@@ -18,9 +18,9 @@ from typing import Any
 
 import ollama
 
-from actions import DesktopController
-from jarvis_memory import JarvisMemory
-from trace_logger import TraceLogger
+from jarvis.actions import DesktopController
+from jarvis.jarvis_memory import JarvisMemory
+from jarvis.trace_logger import TraceLogger
 
 # Module-level singleton Ollama client: constructed once and reused across
 # queries to avoid per-turn connection overhead.
