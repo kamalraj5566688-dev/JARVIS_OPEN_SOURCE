@@ -270,6 +270,7 @@ JARVIS_OPEN_SOURCE/
 - [x] CI Pipeline (ruff lint, mypy types, gitleaks + pip-audit security, pytest on Windows)
 - [x] Biometric Voice Authentication (owner-only execution; opt-in via JARVIS_REQUIRE_VOICE_AUTH=1)
 - [x] Call Handling — Phase 1 (detect Zoom/Teams/Skype, ask or auto-answer, answer/decline)
+- [x] Online Mode — web search, Wikipedia summaries, page fetch, multi-step planner
 - [ ] Online Hybrid Mode (DuckDuckGo Live Search, Real-Time News API)
 - [ ] Multimodal Vision (camera screenshot OCR and visual reasoning via LLaVA)
 - [ ] Mobile companion sync (Local WebSocket bridge)

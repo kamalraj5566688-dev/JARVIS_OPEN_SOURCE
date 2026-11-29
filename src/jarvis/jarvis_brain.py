@@ -105,6 +105,54 @@ JARVIS_TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'web_search',
+            'description': 'Search the web and return compact text results (online).',
+            'parameters': {
+                'type': 'object',
+                'properties': {'query': {'type': 'string'}},
+                'required': ['query'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'wiki_summary',
+            'description': 'Return a two-sentence Wikipedia summary for a topic (online).',
+            'parameters': {
+                'type': 'object',
+                'properties': {'topic': {'type': 'string'}},
+                'required': ['topic'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'fetch_page',
+            'description': 'Fetch a web page and return cleaned text (online).',
+            'parameters': {
+                'type': 'object',
+                'properties': {'url': {'type': 'string'}},
+                'required': ['url'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'plan_task',
+            'description': 'Break a complex goal into steps and execute them sequentially (online).',
+            'parameters': {
+                'type': 'object',
+                'properties': {'goal': {'type': 'string'}},
+                'required': ['goal'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'launch_app',
             'description': 'Opens desktop applications such as VS Code, Terminal, Chrome, Notepad, Calculator, Spotify, Discord, or Explorer.',
             'parameters': {
@@ -594,6 +642,10 @@ class JarvisBrain:
         'answer_call',
         'decline_call',
         'call_status',
+        'web_search',
+        'wiki_summary',
+        'fetch_page',
+        'plan_task',
     }
 
     def execute_tool(self, func_name: str, args: dict[str, Any]) -> str:
@@ -780,6 +832,17 @@ class JarvisBrain:
             return DesktopController.play_youtube(query or 'trending music')
 
         # Search / Google (handles offline gracefully)
+        # Online research & planning
+        if 'research ' in cmd or 'find out about ' in cmd:
+            topic = re.sub(r'^(?:please\s+)?(?:research|find out about)\s+', '', cmd).strip()
+            return DesktopController.plan_task(topic or cmd)
+        if 'search the web for ' in cmd:
+            q = re.sub(r'^search the web for\s+', '', cmd).strip()
+            return DesktopController.web_search(q)
+        if 'wikipedia ' in cmd or cmd.startswith('who is '):
+            topic = re.sub(r'^(?:wikipedia\s+|who is\s+)', '', cmd).strip()
+            return DesktopController.wiki_summary(topic)
+
         if 'search' in cmd or 'google' in cmd:
             q = re.sub(r'\b(search|google|for|on|the|web)\b\s*', '', cmd).strip()
             if q:

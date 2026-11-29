@@ -721,5 +721,95 @@ class TestCallHandler(unittest.TestCase):
         self.assertIn('focused', res.lower())
 
 
+class TestOnline(unittest.TestCase):
+    """Verifies online search/fetch with mocked HTTP and offline gating."""
+
+    def test_search_offline(self):
+        from jarvis.online import search_web
+
+        with patch('jarvis.online.is_network_available', return_value=False):
+            res = search_web('python')
+        self.assertIn('offline', res.lower())
+
+    def test_search_parses_results(self):
+        from jarvis.online import search_web
+
+        fake = MagicMock()
+        fake.text = '<a class="result__a">Python</a><a class="result__snippet">A language</a>'
+        with (
+            patch('jarvis.online.is_network_available', return_value=True),
+            patch('jarvis.online.requests.get', return_value=fake),
+        ):
+            res = search_web('python')
+        self.assertIn('Python', res)
+        self.assertIn('A language', res)
+
+    def test_wiki_summary(self):
+        from jarvis.online import wiki_summary
+
+        fake = MagicMock()
+        fake.json.return_value = {'extract': 'Python is a language.'}
+        with (
+            patch('jarvis.online.is_network_available', return_value=True),
+            patch('jarvis.online.requests.get', return_value=fake),
+        ):
+            res = wiki_summary('Python')
+        self.assertEqual(res, 'Python is a language.')
+
+    def test_fetch_page(self):
+        from jarvis.online import fetch_page
+
+        fake = MagicMock()
+        fake.text = '<html><body>Hello world</body></html>'
+        with (
+            patch('jarvis.online.is_network_available', return_value=True),
+            patch('jarvis.online.requests.get', return_value=fake),
+        ):
+            res = fetch_page('example.com')
+        self.assertIn('Hello world', res)
+
+
+class TestPlanner(unittest.TestCase):
+    """Verifies plan decomposition and sequential execution."""
+
+    def test_make_plan_splits_steps(self):
+        from jarvis.planner import make_plan
+
+        plan = make_plan('research python then research rust')
+        self.assertEqual(len(plan.steps), 2)
+        self.assertEqual(plan.steps[0].tool, 'web_search')
+
+    def test_execute_plan_records_results(self):
+        from jarvis.planner import Plan, Step, execute_plan
+
+        plan = Plan(
+            goal='g',
+            steps=[
+                Step('web_search', {'query': 'a'}, 'a'),
+                Step('web_search', {'query': 'b'}, 'b'),
+            ],
+        )
+        calls = []
+
+        def executor(tool, args):
+            calls.append(args['query'])
+            return 'ok'
+
+        result = execute_plan(plan, executor)
+        self.assertTrue(result.ok)
+        self.assertEqual(calls, ['a', 'b'])
+
+    def test_execute_plan_breaker(self):
+        from jarvis.planner import Plan, Step, execute_plan
+        from jarvis.resilience import CircuitBreaker
+
+        breaker = CircuitBreaker(failures=1, reset=100)
+        breaker.record(False)
+        plan = Plan(goal='g', steps=[Step('web_search', {'query': 'a'}, 'a')])
+        result = execute_plan(plan, lambda t, a: 'ok', breaker)
+        self.assertFalse(result.ok)
+        self.assertIn('circuit', result.results[0].output.lower())
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

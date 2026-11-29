@@ -652,6 +652,40 @@ class DesktopController:
         return decline_call(detect_incoming_call() or '')
 
     @staticmethod
+    def web_search(query: str) -> str:
+        """Search the web and return compact text results (online)."""
+        from jarvis.online import search_web
+
+        return search_web(query)
+
+    @staticmethod
+    def wiki_summary(topic: str) -> str:
+        """Return a two-sentence Wikipedia summary (online)."""
+        from jarvis.online import wiki_summary
+
+        return wiki_summary(topic)
+
+    @staticmethod
+    def fetch_page(url: str) -> str:
+        """Fetch a web page and return cleaned text (online)."""
+        from jarvis.online import fetch_page
+
+        return fetch_page(url)
+
+    @staticmethod
+    def plan_task(goal: str) -> str:
+        """Break a goal into steps and execute them sequentially (online)."""
+        from jarvis.planner import execute_plan, make_plan
+
+        def executor(tool: str, args: dict[str, Any]) -> str:
+            method = getattr(DesktopController, tool, None)
+            if method is None:
+                return f'Error: unknown tool {tool}'
+            return method(**args)
+
+        return execute_plan(make_plan(goal), executor).summary()
+
+    @staticmethod
     def play_youtube(query: str) -> str:
         """Plays or searches for a video or music track on YouTube when online."""
         clean_q = query.strip()
