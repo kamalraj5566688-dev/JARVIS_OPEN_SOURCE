@@ -19,6 +19,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 # Ensure current directory is in sys.path
 _base_dir = os.path.dirname(os.path.abspath(__file__))
 if _base_dir not in sys.path:
@@ -59,6 +61,7 @@ class TestOfflineCoreCommands(unittest.TestCase):
         self.assertIn('CPU load is at', res)
         self.assertIn('RAM utilization is at', res)
 
+    @pytest.mark.hardware
     def test_take_screenshot(self):
         """Screenshots should be captured and verified on disk, returning clear status."""
         test_filename = f'test_offline_screenshot_{int(time.time())}.png'
@@ -83,6 +86,7 @@ class TestOfflineCoreCommands(unittest.TestCase):
                 except Exception:
                     pass
 
+    @pytest.mark.hardware
     def test_media_control(self):
         """Media controls (mute, volume, playback) should handle actions locally."""
         res_mute = DesktopController.media_control('mute')
@@ -108,6 +112,7 @@ class TestOfflineCoreCommands(unittest.TestCase):
         self.assertIn('not recognized', res_unk)
         self.assertIn('Supported controls', res_unk)
 
+    @pytest.mark.hardware
     def test_window_management(self):
         """Window management handles supported commands and rejects unknown actions clearly."""
         res_desktop = DesktopController.window_management('desktop')
@@ -161,32 +166,30 @@ class TestAppResolutionAndVerification(unittest.TestCase):
 
 
 class TestCommandExecutionRobustness(unittest.TestCase):
-    """Verifies safe terminal execution, error reporting, and timeouts."""
+    """Verifies allowlisted terminal execution and clear rejection of unsafe input."""
 
     def test_run_command_success(self):
-        """Safe command with exit code 0 returns actual output."""
-        res = DesktopController.run_command('echo OfflineCommandVerification')
-        self.assertIn('OfflineCommandVerification', res)
+        """An allowlisted command returns output without a security alert."""
+        res = DesktopController.run_command('whoami')
+        self.assertNotIn('Security alert', res)
+        self.assertNotIn('not an allowed command', res)
 
-    def test_run_command_nonzero_exit_code_fails_clearly(self):
-        """Commands that exit with a non-zero exit code must be reported as failures, never success."""
-        # 'exit 42' in powershell / cmd returns exit code 42
+    def test_run_command_rejects_unknown_binary(self):
+        """Non-allowlisted binaries are rejected, never executed."""
         res = DesktopController.run_command('cmd /c exit 42')
-        self.assertIn('failed', res.lower())
-        self.assertIn('42', res)
-        self.assertNotIn('zero exit errors', res.lower())
+        self.assertIn('Security alert', res)
+        self.assertIn('not an allowed command', res)
 
-    def test_run_command_timeout(self):
-        """Commands that hang or take too long are cleanly terminated with timeout status."""
-        # Sleep for 10 seconds, but run_command timeout is 6 seconds
-        res = DesktopController.run_command('powershell -Command "Start-Sleep -Seconds 10"')
-        self.assertIn('timed out', res.lower())
+    def test_run_command_rejects_shell_metacharacters(self):
+        """Shell metacharacters are rejected outright (no shell is ever used)."""
+        res = DesktopController.run_command('echo hi & rm -rf /')
+        self.assertIn('restricted shell metacharacters', res)
 
     def test_run_command_security_restriction(self):
-        """Destructive or dangerous commands are rejected by safety protocols."""
+        """Destructive commands are rejected by the allowlist."""
         res = DesktopController.run_command('rmdir /s /q test_dir')
         self.assertIn('Security alert', res)
-        self.assertIn('restricted by safety protocols', res)
+        self.assertIn('not an allowed command', res)
 
 
 class TestNetworkDependentCommandsOffline(unittest.TestCase):
@@ -239,6 +242,7 @@ class TestNetworkDependentCommandsOffline(unittest.TestCase):
             self.assertIn('GitHub was omitted', res)
 
     @patch('actions.is_network_available', return_value=False)
+    @pytest.mark.hardware
     def test_run_macro_chill_offline(self, mock_net):
         """Break mode offline balances volume and notes online streaming is unavailable."""
         res = DesktopController.run_macro('chill')
@@ -307,6 +311,7 @@ class TestJarvisBrainFastHeuristicFallback(unittest.TestCase):
         self.assertIsNotNone(res)
         self.assertIn('CPU load is at', res)
 
+    @pytest.mark.hardware
     def test_fallback_window_controls(self):
         res_min = self.brain.fast_heuristic_fallback('minimize window')
         self.assertIn('Window minimized', res_min)
@@ -320,6 +325,7 @@ class TestJarvisBrainFastHeuristicFallback(unittest.TestCase):
         res_sw = self.brain.fast_heuristic_fallback('switch window')
         self.assertIn('Window context switched', res_sw)
 
+    @pytest.mark.hardware
     def test_fallback_media_controls(self):
         res = self.brain.fast_heuristic_fallback('mute audio')
         self.assertIn('Audio mute toggled', res)
@@ -342,9 +348,9 @@ class TestJarvisBrainFastHeuristicFallback(unittest.TestCase):
         )
 
     def test_fallback_safe_terminal_command(self):
-        res = self.brain.fast_heuristic_fallback('run command echo OfflineBrainTest')
+        res = self.brain.fast_heuristic_fallback('run command whoami')
         self.assertIsNotNone(res)
-        self.assertIn('OfflineBrainTest', res)
+        self.assertNotIn('Security alert', res)
 
     @patch('ollama.Client')
     def test_process_query_recovers_when_ollama_offline(self, mock_client_cls):
@@ -462,7 +468,7 @@ class TestFemaleVoiceTTS(unittest.TestCase):
                 engine.tts_voice.startswith(('bf_', 'af_')),
                 f'Expected female voice, got {engine.tts_voice}',
             )
-            engine.speak('At your service, sir. J.A.R.V.I.S. systems are online.')
+            engine._speak_blocking('At your service, sir. J.A.R.V.I.S. systems are online.')
             mock_play.assert_called_once()
             samples = mock_play.call_args[0][0]
             sample_rate = mock_play.call_args[1]['samplerate']

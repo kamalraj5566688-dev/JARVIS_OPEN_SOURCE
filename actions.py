@@ -33,7 +33,7 @@ _cached_network_status: bool | None = None
 
 # Telemetry cache: avoids repeated blocking psutil/nvidia-smi calls on every
 # system-status / briefing query. Stale after TELEMETRY_TTL seconds.
-_telemetry_cache: dict[str, Any] = {'data': None, 'ts': 0.0}
+_telemetry_cache: dict[str, Any] = {'briefing': None, 'status': None, 'ts': 0.0}
 TELEMETRY_TTL = 5.0
 
 
@@ -93,7 +93,7 @@ class DesktopController:
     @staticmethod
     def system_briefing() -> str:
         """Provides a comprehensive JARVIS telemetry briefing."""
-        cached = _telemetry_cache['data']
+        cached = _telemetry_cache['briefing']
         now = time.time()
         if cached is not None and (now - _telemetry_cache['ts']) < TELEMETRY_TTL:
             return str(cached)
@@ -134,7 +134,7 @@ class DesktopController:
                 pass
 
             result = f'Good day, sir. The time is {now_str}. CPU load is at {cpu}%, RAM utilization is at {ram}%, {batt_info}{gpu_info}. All core systems are nominal.'
-            _telemetry_cache['data'] = result
+            _telemetry_cache['briefing'] = result
             _telemetry_cache['ts'] = now
             return result
         except Exception as e:
@@ -458,7 +458,7 @@ class DesktopController:
     @staticmethod
     def system_status() -> str:
         """Reports real-time CPU, RAM, Disk, and Battery diagnostics."""
-        cached = _telemetry_cache['data']
+        cached = _telemetry_cache['status']
         now = time.time()
         if cached is not None and (now - _telemetry_cache['ts']) < TELEMETRY_TTL:
             return str(cached)
@@ -480,7 +480,7 @@ class DesktopController:
                 batt_str = f', battery is at {battery.percent}% and {plugged}'
 
             result = f'CPU utilization is at {cpu}%, RAM is at {ram}%{disk_str}{batt_str}, sir.'
-            _telemetry_cache['data'] = result
+            _telemetry_cache['status'] = result
             _telemetry_cache['ts'] = now
             return result
         except Exception as e:

@@ -89,7 +89,7 @@ markers = [
     "eval: needs running Ollama",
     "slow: > 5s",
 ]
-addopts = "-q --strict-markers"
+addopts = "-q --strict-markers -m 'not hardware'"
 filterwarnings = [
     "error",
     "ignore::DeprecationWarning",

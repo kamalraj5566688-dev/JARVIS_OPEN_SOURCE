@@ -132,7 +132,7 @@ jobs:
           pip install -r requirements-dev.txt
 
       - name: Run offline test suite
-        run: pytest test_offline_suite.py -v --tb=short --junitxml=test-results.xml
+        run: pytest -o addopts="" test_offline_suite.py -v --tb=short --junitxml=test-results.xml
 
       - name: Upload test results
         if: always()

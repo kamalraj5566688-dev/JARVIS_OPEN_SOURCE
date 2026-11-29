@@ -55,5 +55,10 @@ pip install -r requirements-dev.txt
 ruff check .
 ruff format --check .
 mypy main.py jarvis_brain.py actions.py jarvis_memory.py speaker_verifier.py trace_logger.py settings.py
-pytest test_offline_suite.py -v
+pytest test_offline_suite.py -v -m "not hardware"
 ```
+
+> The `hardware` marker covers tests that drive the real GUI (screenshots,
+> volume/media keys, window management including Alt+F4). They are skipped by
+> default so a local run never steals focus or closes your editor. CI runs the
+> full suite (including `hardware`) inside an isolated Windows VM.
