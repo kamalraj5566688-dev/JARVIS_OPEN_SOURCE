@@ -271,6 +271,7 @@ JARVIS_OPEN_SOURCE/
 - [x] Biometric Voice Authentication (owner-only execution; opt-in via JARVIS_REQUIRE_VOICE_AUTH=1)
 - [x] Call Handling — Phase 1 (detect Zoom/Teams/Skype, ask or auto-answer, answer/decline)
 - [x] Online Mode — web search, Wikipedia summaries, page fetch, multi-step planner
+- [x] Intent Golden Set — 15 offline + 3 hardware regression cases
 - [ ] Online Hybrid Mode (DuckDuckGo Live Search, Real-Time News API)
 - [ ] Multimodal Vision (camera screenshot OCR and visual reasoning via LLaVA)
 - [ ] Mobile companion sync (Local WebSocket bridge)

@@ -1,0 +1,18 @@
+{"input": "what time is it", "expect_contains": ["The time is"]}
+{"input": "system status", "expect_contains": ["CPU utilization is at"]}
+{"input": "give me a system briefing", "expect_contains": ["CPU load is at"]}
+{"input": "what is your learning status", "expect_contains": ["Autonomous learning", "evolution cycles"]}
+{"input": "remember that my project is in E drive", "expect_contains": ["committed"]}
+{"input": "remember my name is Alice", "expect_contains": ["committed"]}
+{"input": "run command whoami", "expect_not_contains": ["Security alert"]}
+{"input": "run command rmdir /s /q test", "expect_contains": ["Security alert"]}
+{"input": "search the web for python", "expect_contains": ["offline"]}
+{"input": "wikipedia python", "expect_contains": ["offline"]}
+{"input": "research python", "expect_contains": ["offline"]}
+{"input": "open notepad", "expect_contains": ["Launching"]}
+{"input": "open definitely_nonexistent_xyz", "expect_contains": ["could not locate"]}
+{"input": "call status", "expect_contains": ["No incoming call"]}
+{"input": "take the call", "expect_contains": ["focused"]}
+{"input": "mute audio", "hardware": true, "expect_contains": ["mute"]}
+{"input": "minimize window", "hardware": true, "expect_contains": ["minimized"]}
+{"input": "take a screenshot", "hardware": true, "expect_contains": ["screenshot"]}
