@@ -31,7 +31,11 @@ HARDWARE_CASES = [case for case in _load_cases() if case.get('hardware')]
 
 
 def _run_case(brain: JarvisBrain, case: dict) -> list[str]:
-    output = brain.fast_heuristic_fallback(case['input']) or ''
+    output = brain.fast_heuristic_fallback(case['input'])
+    # Reject a missing/empty response outright; forbidden-marker checks are only
+    # meaningful for a non-empty response.
+    if not output or not output.strip():
+        return ['empty response']
     lowered = output.lower()
     problems: list[str] = []
     for needle in case.get('expect_contains', []):
