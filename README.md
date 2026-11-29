@@ -254,6 +254,7 @@ JARVIS_OPEN_SOURCE/
 - [x] Runtime Stability (non-blocking TTS, lazy init, telemetry caching, bounded audio queue)
 - [x] CI Pipeline (ruff lint, mypy types, gitleaks + pip-audit security, pytest on Windows)
 - [x] Biometric Voice Authentication (owner-only execution; opt-in via JARVIS_REQUIRE_VOICE_AUTH=1)
+- [x] Call Handling — Phase 1 (detect Zoom/Teams/Skype, ask or auto-answer, answer/decline)
 - [ ] Online Hybrid Mode (DuckDuckGo Live Search, Real-Time News API)
 - [ ] Multimodal Vision (camera screenshot OCR and visual reasoning via LLaVA)
 - [ ] Mobile companion sync (Local WebSocket bridge)
