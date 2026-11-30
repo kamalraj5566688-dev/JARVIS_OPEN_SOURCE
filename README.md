@@ -12,7 +12,7 @@
 
 ## 🌟 Overview
 
-**J.A.R.V.I.S. (Offline-First Edition)** is an on-device personal voice assistant that runs on your local hardware. Speech recognition, reasoning, and desktop control are fully local; an optional online mode adds web research when a connection is available.
+**J.A.R.V.I.S. (Offline-First Edition)** is an on-device personal voice assistant that runs on your local hardware. Speech recognition, reasoning, desktop control, media editing, and scheduling are fully local; an optional online mode adds web research when a connection is available.
 
 ### What it does
 
@@ -23,6 +23,8 @@
 | **Desktop** | Launch apps, manage windows, control media and volume, capture screenshots, run allowlisted shell commands |
 | **Telemetry** | CPU, RAM, disk, battery, and NVIDIA GPU status |
 | **Calls** | Detect Zoom/Teams/Skype/Phone windows; ask before answering when you are present, auto-answer when away (opt-in) |
+| **Media** | Cut, trim, reframe, and auto-clip long videos into 9:16 shorts (requires `ffmpeg`) |
+| **Scheduler** | Local job queue — reminders and scheduled tool calls that persist across restarts |
 | **Online (optional)** | Web search, Wikipedia summaries, page fetch, and a multi-step planner — all gated by connectivity |
 | **Memory** | Persistent facts and recent history across reboots; interaction traces for the QLoRA training loop |
 | **Reliability** | Exponential-backoff retry and a circuit breaker around flaky calls |
