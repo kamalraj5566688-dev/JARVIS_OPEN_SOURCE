@@ -153,6 +153,38 @@ JARVIS_TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'clip_video',
+            'description': 'Clip a long video into short 9:16 clips (local, requires ffmpeg).',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'video_path': {'type': 'string'},
+                    'max_clips': {'type': 'integer'},
+                },
+                'required': ['video_path'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'edit_video',
+            'description': 'Trim and/or reframe a video to 9:16 (local, requires ffmpeg).',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'video_path': {'type': 'string'},
+                    'start': {'type': 'number'},
+                    'end': {'type': 'number'},
+                    'reframe': {'type': 'boolean'},
+                },
+                'required': ['video_path'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'launch_app',
             'description': 'Opens desktop applications such as VS Code, Terminal, Chrome, Notepad, Calculator, Spotify, Discord, or Explorer.',
             'parameters': {
@@ -646,6 +678,8 @@ class JarvisBrain:
         'wiki_summary',
         'fetch_page',
         'plan_task',
+        'clip_video',
+        'edit_video',
     }
 
     def execute_tool(self, func_name: str, args: dict[str, Any]) -> str:
@@ -842,6 +876,14 @@ class JarvisBrain:
         if 'wikipedia ' in cmd or cmd.startswith('who is '):
             topic = re.sub(r'^(?:wikipedia\s+|who is\s+)', '', cmd).strip()
             return DesktopController.wiki_summary(topic)
+
+        # Media: clip / edit (local, ffmpeg)
+        if cmd.startswith('clip ') or 'clip this video' in cmd:
+            path = re.sub(r'^clip\s+', '', cmd).strip()
+            return DesktopController.clip_video(path)
+        if cmd.startswith('edit ') or 'edit this video' in cmd:
+            path = re.sub(r'^edit\s+', '', cmd).strip()
+            return DesktopController.edit_video(path)
 
         if 'search' in cmd or 'google' in cmd:
             q = re.sub(r'\b(search|google|for|on|the|web)\b\s*', '', cmd).strip()

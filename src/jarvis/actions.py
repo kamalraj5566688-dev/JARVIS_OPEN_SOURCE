@@ -686,6 +686,50 @@ class DesktopController:
         return execute_plan(make_plan(goal), executor).summary()
 
     @staticmethod
+    def clip_video(video_path: str, max_clips: int = 10) -> str:
+        """Clip a long video into short 9:16 clips (local, ffmpeg)."""
+        from jarvis.media.clip import make_clips
+        from jarvis.media.ffmpeg import has_ffmpeg
+
+        if not has_ffmpeg():
+            return 'ffmpeg is not installed. Install ffmpeg and add it to PATH, sir.'
+        if not os.path.exists(video_path):
+            return f'I could not find the video at {video_path}, sir.'
+        try:
+            out_dir = os.path.join(os.path.dirname(os.path.abspath(video_path)), 'clips')
+            clips = make_clips(video_path, out_dir, max_clips=max_clips)
+            if not clips:
+                return f'I could not detect any scenes in {video_path}, sir.'
+            return f'Created {len(clips)} clips in {out_dir}, sir.'
+        except Exception as e:
+            return f'Clipping failed: {e}'
+
+    @staticmethod
+    def edit_video(
+        video_path: str, start: float = 0.0, end: float = 0.0, reframe: bool = False
+    ) -> str:
+        """Trim and/or reframe a video (local, ffmpeg)."""
+        from jarvis.media.ffmpeg import cut, has_ffmpeg, reframe_9x16
+
+        if not has_ffmpeg():
+            return 'ffmpeg is not installed. Install ffmpeg and add it to PATH, sir.'
+        if not os.path.exists(video_path):
+            return f'I could not find the video at {video_path}, sir.'
+        try:
+            base = os.path.splitext(video_path)[0]
+            if end > start > 0:
+                cut_path = f'{base}_cut.mp4'
+                cut(video_path, cut_path, start, end)
+                video_path = cut_path
+            if reframe:
+                out = f'{base}_9x16.mp4'
+                reframe_9x16(video_path, out)
+                return f'Reframed to 9:16 at {out}, sir.'
+            return f'Edited video saved to {video_path}, sir.'
+        except Exception as e:
+            return f'Edit failed: {e}'
+
+    @staticmethod
     def play_youtube(query: str) -> str:
         """Plays or searches for a video or music track on YouTube when online."""
         clean_q = query.strip()

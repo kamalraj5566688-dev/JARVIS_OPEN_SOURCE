@@ -12,6 +12,7 @@ Comprehensive verification covering:
 """
 
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -809,6 +810,58 @@ class TestPlanner(unittest.TestCase):
         result = execute_plan(plan, lambda t, a: 'ok', breaker)
         self.assertFalse(result.ok)
         self.assertIn('circuit', result.results[0].output.lower())
+
+
+class TestMedia(unittest.TestCase):
+    """Verifies ffmpeg-backed cut/reframe/clip (skipped when ffmpeg is absent)."""
+
+    @classmethod
+    def setUpClass(cls):
+        from jarvis.media.ffmpeg import has_ffmpeg
+
+        if not has_ffmpeg():
+            raise unittest.SkipTest('ffmpeg not installed')
+        cls.tmp = tempfile.mkdtemp()
+        cls.src = os.path.join(cls.tmp, 'sample.mp4')
+        subprocess.run(
+            [
+                'ffmpeg',
+                '-y',
+                '-f',
+                'lavfi',
+                '-i',
+                'testsrc=duration=6:size=320x240:rate=15',
+                '-pix_fmt',
+                'yuv420p',
+                cls.src,
+            ],
+            capture_output=True,
+        )
+
+    def test_cut_and_reframe(self):
+        from jarvis.media.ffmpeg import cut, reframe_9x16
+
+        cut_path = os.path.join(self.tmp, 'cut.mp4')
+        cut(self.src, cut_path, 1, 3)
+        self.assertTrue(os.path.exists(cut_path))
+
+        out = os.path.join(self.tmp, 'out9.mp4')
+        reframe_9x16(cut_path, out, width=360, height=640)
+        self.assertTrue(os.path.exists(out))
+
+    def test_make_clips(self):
+        from jarvis.media.clip import make_clips
+
+        clips = make_clips(
+            self.src, os.path.join(self.tmp, 'clips'), max_clips=3, width=360, height=640
+        )
+        self.assertTrue(clips)
+        for clip in clips:
+            self.assertTrue(os.path.exists(clip))
+
+    def test_clip_video_missing_file(self):
+        res = DesktopController.clip_video('nonexistent_xyz.mp4')
+        self.assertIn('could not find', res.lower())
 
 
 if __name__ == '__main__':

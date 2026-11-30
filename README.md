@@ -289,6 +289,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the full phased plan.
 - [x] Call Handling — Phase 1 (detect Zoom/Teams/Skype, ask or auto-answer, answer/decline)
 - [x] Online Mode — web search, Wikipedia summaries, page fetch, multi-step planner
 - [x] Intent Golden Set — 15 offline + 3 hardware regression cases
+- [x] Media Foundation — ffmpeg cut/trim/reframe + auto-clip to 9:16 shorts (requires ffmpeg)
 - [ ] Online Hybrid Mode (DuckDuckGo Live Search, Real-Time News API)
 - [ ] Multimodal Vision (camera screenshot OCR and visual reasoning via LLaVA)
 - [ ] Mobile companion sync (Local WebSocket bridge)
