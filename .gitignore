@@ -55,6 +55,7 @@ jarvis_memory.json
 traces.jsonl
 dataset_jarvis_sft.json
 training_state.json
+jobs.json
 
 # Operating System & IDE files
 .DS_Store

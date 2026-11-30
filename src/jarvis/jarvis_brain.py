@@ -185,6 +185,42 @@ JARVIS_TOOLS = [
     {
         'type': 'function',
         'function': {
+            'name': 'schedule_task',
+            'description': 'Schedule a tool call for later (local job queue).',
+            'parameters': {
+                'type': 'object',
+                'properties': {
+                    'action': {'type': 'string'},
+                    'args': {'type': 'object'},
+                    'delay_seconds': {'type': 'number'},
+                    'run_at': {'type': 'string'},
+                },
+                'required': ['action'],
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'list_jobs',
+            'description': 'List pending scheduled jobs.',
+            'parameters': {'type': 'object', 'properties': {}},
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
+            'name': 'cancel_job',
+            'description': 'Cancel a pending job (or all when no id is given).',
+            'parameters': {
+                'type': 'object',
+                'properties': {'job_id': {'type': 'string'}},
+            },
+        },
+    },
+    {
+        'type': 'function',
+        'function': {
             'name': 'launch_app',
             'description': 'Opens desktop applications such as VS Code, Terminal, Chrome, Notepad, Calculator, Spotify, Discord, or Explorer.',
             'parameters': {
@@ -680,6 +716,9 @@ class JarvisBrain:
         'plan_task',
         'clip_video',
         'edit_video',
+        'schedule_task',
+        'list_jobs',
+        'cancel_job',
     }
 
     def execute_tool(self, func_name: str, args: dict[str, Any]) -> str:
@@ -876,6 +915,21 @@ class JarvisBrain:
         if 'wikipedia ' in cmd or cmd.startswith('who is '):
             topic = re.sub(r'^(?:wikipedia\s+|who is\s+)', '', cmd).strip()
             return DesktopController.wiki_summary(topic)
+
+        # Scheduling / reminders
+        if 'remind me' in cmd:
+            match = re.search(r'in\s+(\d+)\s*(minute|min|hour|hr)s?', cmd)
+            delay = 0.0
+            if match:
+                amount = int(match.group(1))
+                delay = amount * (3600 if match.group(2).startswith('h') else 60)
+            text = re.sub(r'.*\bto\s+', '', cmd).strip() or cmd
+            return DesktopController.schedule_task('notify', {'text': text}, delay_seconds=delay)
+        if 'list jobs' in cmd or 'pending jobs' in cmd:
+            return DesktopController.list_jobs()
+        if cmd.startswith('cancel job'):
+            job_id = cmd.replace('cancel job', '').strip()
+            return DesktopController.cancel_job(job_id)
 
         # Media: clip / edit (local, ffmpeg)
         if cmd.startswith('clip ') or 'clip this video' in cmd:

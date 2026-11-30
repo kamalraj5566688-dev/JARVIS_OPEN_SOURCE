@@ -37,6 +37,7 @@ import re
 import threading
 import time
 from collections import deque
+from typing import Any
 
 import numpy as np
 import ollama
@@ -49,6 +50,7 @@ from jarvis.auto_trainer import auto_trainer
 from jarvis.jarvis_brain import jarvis_brain
 from jarvis.jarvis_memory import JarvisMemory
 from jarvis.overlay import start_overlay
+from jarvis.scheduler import scheduler
 from jarvis.settings import env_flag, env_float
 from jarvis.trace_logger import TraceLogger
 from jarvis.voice_auth import VoiceAuthGate
@@ -684,6 +686,20 @@ def main():
 
     # Background call monitor (detect + ask / auto-answer).
     threading.Thread(target=call_monitor_loop, daemon=True).start()
+
+    # Background job scheduler (reminders, scheduled tool calls).
+    def _job_executor(action: str, args: dict[str, Any]) -> str:
+        if action == 'notify':
+            speech_engine.speak(args.get('text', ''))
+            return 'notified'
+        from jarvis.actions import DesktopController
+
+        method = getattr(DesktopController, action, None)
+        if method is None:
+            return f'unknown action {action}'
+        return method(**args)
+
+    scheduler.start(_job_executor)
 
     stream = sd.RawInputStream(
         samplerate=SAMPLE_RATE,

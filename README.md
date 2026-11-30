@@ -290,6 +290,7 @@ See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the full phased plan.
 - [x] Online Mode — web search, Wikipedia summaries, page fetch, multi-step planner
 - [x] Intent Golden Set — 15 offline + 3 hardware regression cases
 - [x] Media Foundation — ffmpeg cut/trim/reframe + auto-clip to 9:16 shorts (requires ffmpeg)
+- [x] Scheduler — local job queue (schedule / list / cancel, persists across restarts)
 - [ ] Online Hybrid Mode (DuckDuckGo Live Search, Real-Time News API)
 - [ ] Multimodal Vision (camera screenshot OCR and visual reasoning via LLaVA)
 - [ ] Mobile companion sync (Local WebSocket bridge)

@@ -730,6 +730,67 @@ class DesktopController:
             return f'Edit failed: {e}'
 
     @staticmethod
+    def _parse_when(value: str) -> float | None:
+        """Parse 'HH:MM' (today/tomorrow) or 'YYYY-MM-DD HH:MM' into epoch seconds."""
+        value = value.strip()
+        try:
+            return time.mktime(time.strptime(value, '%Y-%m-%d %H:%M'))
+        except ValueError:
+            pass
+        try:
+            hour, minute = value.split(':')
+            now = time.localtime()
+            target = time.mktime(
+                (now.tm_year, now.tm_mon, now.tm_mday, int(hour), int(minute), 0, 0, 0, -1)
+            )
+            return target + 86400 if target < time.time() else target
+        except ValueError:
+            return None
+
+    @staticmethod
+    def schedule_task(
+        action: str,
+        args: dict[str, Any] | None = None,
+        delay_seconds: float = 0.0,
+        run_at: str = '',
+    ) -> str:
+        """Schedule a tool call for later (local job queue)."""
+        from jarvis.scheduler import scheduler
+
+        when = DesktopController._parse_when(run_at) if run_at else None
+        job = scheduler.add_job(action, args or {}, run_at=when, delay=delay_seconds)
+        when_str = time.strftime('%H:%M', time.localtime(job.run_at))
+        return f'Scheduled {action} for {when_str}, sir.'
+
+    @staticmethod
+    def list_jobs() -> str:
+        """List pending scheduled jobs."""
+        from jarvis.scheduler import scheduler
+
+        jobs = scheduler.list_jobs()
+        if not jobs:
+            return 'No pending jobs, sir.'
+        parts = [
+            f'{job.action} at {time.strftime("%H:%M", time.localtime(job.run_at))}' for job in jobs
+        ]
+        return 'Pending jobs: ' + '; '.join(parts) + ', sir.'
+
+    @staticmethod
+    def cancel_job(job_id: str = '') -> str:
+        """Cancel a pending job (or all when no id is given)."""
+        from jarvis.scheduler import scheduler
+
+        if not job_id:
+            count = scheduler.cancel_all()
+            return (
+                f'Cancelled {count} pending jobs, sir.'
+                if count
+                else 'No pending jobs to cancel, sir.'
+            )
+        ok = scheduler.cancel_job(job_id.strip())
+        return f'Cancelled job {job_id}, sir.' if ok else f'No pending job with id {job_id}, sir.'
+
+    @staticmethod
     def play_youtube(query: str) -> str:
         """Plays or searches for a video or music track on YouTube when online."""
         clean_q = query.strip()

@@ -864,5 +864,43 @@ class TestMedia(unittest.TestCase):
         self.assertIn('could not find', res.lower())
 
 
+class TestScheduler(unittest.TestCase):
+    """Verifies the local job queue: add, list, cancel, and execute."""
+
+    def test_add_list_cancel(self):
+        from jarvis.scheduler import Scheduler
+
+        store = os.path.join(tempfile.mkdtemp(), 'jobs.json')
+        sched = Scheduler(store_path=store)
+        job = sched.add_job('notify', {'text': 'hi'}, delay=60)
+        self.assertEqual(len(sched.list_jobs()), 1)
+        self.assertTrue(sched.cancel_job(job.id))
+        self.assertEqual(len(sched.list_jobs()), 0)
+
+    def test_run_pending_executes(self):
+        from jarvis.scheduler import Scheduler
+
+        store = os.path.join(tempfile.mkdtemp(), 'jobs.json')
+        sched = Scheduler(store_path=store)
+        sched.add_job('x', {'a': 1}, run_at=time.time() - 1)
+        calls = []
+        executed = sched.run_pending(
+            executor=lambda action, args: calls.append((action, args)) or 'ok'
+        )
+        self.assertEqual(executed, 1)
+        self.assertEqual(calls, [('x', {'a': 1})])
+        self.assertEqual(len(sched.list_jobs()), 0)
+
+    def test_cancel_all(self):
+        from jarvis.scheduler import Scheduler
+
+        store = os.path.join(tempfile.mkdtemp(), 'jobs.json')
+        sched = Scheduler(store_path=store)
+        sched.add_job('a', {}, delay=60)
+        sched.add_job('b', {}, delay=60)
+        self.assertEqual(sched.cancel_all(), 2)
+        self.assertEqual(len(sched.list_jobs()), 0)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
