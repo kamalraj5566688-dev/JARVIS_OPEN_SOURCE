@@ -59,7 +59,7 @@ jobs:
           python-version: "3.12"
 
       - name: Cache mypy incremental cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .mypy_cache
           key: mypy-${{ runner.os }}-${{ hashFiles('pyproject.toml') }}-${{ hashFiles('*.py') }}
@@ -119,7 +119,7 @@ jobs:
           python-version: ${{ matrix.python }}
 
       - name: Cache pip
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~\AppData\Local\pip\Cache
           key: pip-${{ runner.os }}-${{ matrix.python }}-${{ hashFiles('requirements-test.txt') }}-${{ hashFiles('requirements-dev.txt') }}
