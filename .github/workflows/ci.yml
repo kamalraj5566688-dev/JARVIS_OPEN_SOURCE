@@ -88,7 +88,7 @@ jobs:
           fetch-depth: 0  # gitleaks needs full history to scan commits
 
       - name: Gitleaks secret scan
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
 
       - uses: actions/setup-python@v5
         with:
